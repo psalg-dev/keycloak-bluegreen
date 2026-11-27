@@ -87,3 +87,25 @@ pipelineJob('kc-reconcile') {
     }
   }
 }
+
+// Production deployment pipeline (docs/prod-pipeline.md): the org-facing cut-over. patch = shared DB, auto-flip;
+// minor/major = strict write-freeze, manual approval. The transition engine is the same switch scripts the demo uses.
+pipelineJob('kc-deploy') {
+  description('Production blue/green cut-over. patch (auto, shared DB) or minor/major (manual approval, strict freeze).')
+  parameters {
+    choiceParam('MODE', ['patch', 'minor', 'major'], 'patch = shared-DB auto flip (scripts/switch-shared.sh); minor/major = strict write-freeze with manual approval (scripts/switch-freeze.sh).')
+    stringParam('TARGET_VERSION', '', 'Target Keycloak version (e.g. 26.9.0). The current active version is read from kc-state, not typed.')
+    stringParam('PROVIDER_VERSION', '1', 'Provider build version. patch path only; minor/major hardcodes provider 1.')
+  }
+  definition {
+    cpsScm {
+      scm {
+        git {
+          remote { url('file:///repo') }
+          branch("*/${repoBranch}")
+        }
+      }
+      scriptPath('jenkins/deploy.Jenkinsfile')
+    }
+  }
+}
