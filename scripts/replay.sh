@@ -25,14 +25,14 @@ limit_s=$(date -u -d "$limit" +%s)
 
 # apply <what> <METHOD> <path>: 2xx = done, 404 = already gone on <to> (fine); anything else fails the replay
 apply() {
-  local code; code=$(admin_api "$2" "$3" -o /dev/null -w '%{http_code}' || true)
+  local code; code=$(api_code "$2" "$3")
   [[ $code == 2?? || $code == 404 ]] || die "replay $1: $2 $3 -> HTTP ${code:-none}"
 }
 import_user() { # one user line (a UserRepresentation with its original id) -> partialImport, SKIP if it exists
   jq '{ifResourceExists: "SKIP", users: [.]}' <<<"$1" \
     | admin_api POST /realms/demo/partialImport --data-binary @- >/dev/null || die "replay user $(jq -r .username <<<"$1")"
 }
-has_user() { [[ $(admin_api GET "/realms/demo/users/$1" -o /dev/null -w '%{http_code}' || true) == 200 ]]; }
+has_user() { [[ $(api_code GET "/realms/demo/users/$1") == 200 ]]; }
 
 d=$(mktemp -d)
 trap 'admin_direct_stop; rm -rf "$d"' EXIT

@@ -20,8 +20,12 @@ db_copy_prepare "$src" "$new"
 build_image "$target" 1
 
 # 2. Stop ALL writes, then cut the copy. The copy point is trivially consistent: no write can commit past it.
+# Traps before freeze_all: a failure INSIDE freeze_all must not leave the paths 503. EXIT covers normal + error exits;
+# INT/TERM cover a cancelled build (bash runs the EXIT trap only when a signal handler exits).
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'unfreeze_all || true' EXIT
 freeze_all
-trap 'unfreeze_all >/dev/null 2>&1 || true' EXIT # a failed copy/migrate must not leave login/token 503
 event window_start
 db_copy_cut "$src" "$new"
 
@@ -30,6 +34,7 @@ before=$(db_changesets "$new")
 deploy_color "$idle" "$target" "$new" 1
 after=$(db_changesets "$new")
 event migration db="$new" from="$from" to="$target" changesets_before="$before" changesets_after="$after"
+event deployed color="$idle" version="$target"
 scripts/verify-color.sh "$idle" # isolation; config.sh runs check-config below
 scripts/config.sh online "$idle"
 [[ ${RUN_MAINTENANCE:-false} =~ ^(true|1)$ ]] && scripts/config.sh maintenance "$idle"
@@ -46,7 +51,5 @@ event window_end
 if [[ ${KEEP_OLD:-false} == true ]]; then
   log "switched $active -> $idle ($src -> $new); kc-$active on $src kept running for rollback"; exit 0
 fi
-save_logs "$active"
-kubectl -n "$NS" scale sts "kc-$active-keycloak" --replicas=0 >/dev/null
-event drained color="$active"
+drain_color "$active"
 log "switched $active -> $idle ($from -> $target, $src -> $new), changesets $before -> $after"

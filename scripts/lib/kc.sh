@@ -188,6 +188,15 @@ save_logs() {
   log "saved kc-$1 logs -> out/kc-$1.log ($(grep -c ' ERROR ' "out/kc-$1.log" || true) ERROR lines)"
 }
 
+# drain_color <color>: save that color's logs, scale it to 0, record `drained`. The common tail of every switch and
+# rollback: after the flip the old color is either kept for the rollback hold (KEEP_OLD=true, handled by the caller)
+# or drained here. Scaling to 0 is the removal (helm upgrade would otherwise restore the sts).
+drain_color() {
+  save_logs "$1"
+  kubectl -n "$NS" scale sts "kc-$1-keycloak" --replicas=0 >/dev/null
+  event drained color="$1"
+}
+
 # cli_tag <kc_version>: keycloak-config-cli image tag built against the same Keycloak major
 cli_tag() { case $1 in 25.*) echo 6.5.1-25 ;; 26.*) echo 6.5.1-26.5.5 ;; *) die "no config-cli for Keycloak $1" ;; esac; }
 
@@ -214,6 +223,11 @@ admin_api() {
   fi
   "${c[@]}" -X "$method" -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' "$@" "$base/admin$path"
 }
+
+# api_code <METHOD> <path> [curl args...]: admin_api, but return only the HTTP status code (empty on a connection-level
+# failure). admin_api's `curl -sf` exits non-zero on 4xx/5xx, so `|| true` keeps the code — a 404 is a normal
+# "already gone" for replay/purge, not an error.
+api_code() { admin_api "$@" -o /dev/null -w '%{http_code}' || true; }
 
 # ca_file: path to the demo CA, read from the cluster (Secret demo-ca), so scripts also work in a fresh checkout such
 # as a Jenkins workspace, where out/certs does not exist.
@@ -280,7 +294,10 @@ unfreeze() {
 # 503s. The lossless copy in a strict-freeze switch runs under this: no write can commit after the copy point.
 freeze_all() {
   freeze
-  kubectl -n "$NS" patch svc kc-active --type merge -p '{"spec":{"selector":{"app":"kc-maint"}}}' >/dev/null
+  # Patch the SAME key set_active uses (app.kubernetes.io/instance): a merge patch ADDS a foreign key, making the
+  # selector conjunctive and matching no pod. kc-maint pods carry instance=kc-maint (k8s/edge/kc-maint.yaml).
+  kubectl -n "$NS" patch svc kc-active --type merge \
+    -p '{"spec":{"selector":{"app.kubernetes.io/instance":"kc-maint"}}}' >/dev/null
   wait_backend app=kc-maint
   log "frozen (all paths): kc-active -> kc-maint, kc-gate -> kc-maint"
 }

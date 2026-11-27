@@ -19,7 +19,7 @@ sids=$(for c in $(admin_api GET /realms/demo/clients | jq -r '.[].id'); do
 done | sort -u)
 n=0
 for sid in $sids; do
-  code=$(admin_api DELETE "/realms/demo/sessions/$sid" -o /dev/null -w '%{http_code}' || true)
+  code=$(api_code DELETE "/realms/demo/sessions/$sid")
   [[ $code == 2?? || $code == 404 ]] || die "purge session $sid on kc-$color: HTTP ${code:-none}"
   n=$((n + 1))
 done
