@@ -1,0 +1,10 @@
+# Offline checks image: runs shellcheck + the repo's bash test scripts without installing anything on
+# the host. Nothing is COPYed — the repo is bind-mounted at run time by scripts/checks.sh.
+# bats-core is included for a future scripts/test/*.bats port; the current tests are hand-rolled bash.
+FROM alpine:3.20
+
+RUN apk add --no-cache bash jq git shellcheck \
+ && git clone --depth 1 https://github.com/bats-core/bats-core.git /opt/bats \
+ && ln -s /opt/bats/bin/bats /usr/local/bin/bats
+
+WORKDIR /repo
