@@ -67,3 +67,23 @@ pipelineJob('kc-security') {
     }
   }
 }
+
+// Drift detection + self-heal for the blue/green cluster (no GitOps platform; docs/prod-pipeline.md).
+// Runs scripts/reconcile.sh --heal hourly; a build failure = drift that needs a human.
+pipelineJob('kc-reconcile') {
+  description('Reconcile the cluster to its recorded state (kc-state/kc-engine/profile): heal the safe subset, alert on the rest.')
+  properties {
+    pipelineTriggers { triggers { cron { spec('H * * * *') } } }
+  }
+  definition {
+    cpsScm {
+      scm {
+        git {
+          remote { url('file:///repo') }
+          branch("*/${repoBranch}")
+        }
+      }
+      scriptPath('jenkins/reconcile.Jenkinsfile')
+    }
+  }
+}

@@ -1,5 +1,6 @@
-# Backend for frozen paths (Service kc-gate points here during a freeze): 503 + Retry-After, so clients back off instead of writing to a color
-# whose writes would be lost. Only admin + account console are frozen during a lossy window; login/token stay up.
+# Backend for frozen paths (Service kc-gate points here during a freeze): 503 + Retry-After, so clients back off
+# instead of writing to a color whose writes would be lost. Serves a human-readable page to browsers (still a 503, so
+# load balancers and the gate's `gate_wait 503` stay correct) and a plain JSON 503 to API/token clients.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,10 +10,47 @@ data:
   default.conf: |
     server {
       listen 8080 default_server;
-      add_header Retry-After 5 always;
-      default_type text/plain;
-      location / { return 503 "maintenance: this path is frozen during a Keycloak upgrade, retry shortly\n"; }
+      add_header Retry-After 300 always; # demo: a fixed back-off; prod should reflect the window end
+      default_type application/json;    # API/token clients get JSON, never HTML
+      root /usr/share/nginx/html;
+      error_page 503 /maintenance.html; # the page is served WITH the 503 status (a 200 here would look healthy)
+      location / {
+        if ($http_accept ~* text/html) { return 503; } # browser: error_page serves the page below
+        return 503 '{"error":"service_unavailable","message":"Keycloak is under planned maintenance"}';
+      }
+      location = /maintenance.html { internal; }
     }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kc-maint-page
+  namespace: keycloak
+data:
+  maintenance.html: |
+    <!doctype html>
+    <html lang="en">
+    <head>
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <title>Planned maintenance</title>
+      <style>
+        body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; background: #f4f4f5; color: #18181b; }
+        .card { max-width: 34rem; padding: 2.5rem; background: #fff; border: 1px solid #e4e4e7; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.08); text-align: center; }
+        h1 { margin: 0 0 .75rem; font-size: 1.5rem; }
+        p { margin: .25rem 0; color: #52525b; line-height: 1.5; }
+        .badge { display: inline-block; padding: .25rem .75rem; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: .85rem; margin-bottom: 1rem; }
+      </style>
+    </head>
+    <body>
+      <div class="card">
+        <span class="badge">Planned maintenance</span>
+        <h1>Keycloak is temporarily unavailable</h1>
+        <p>We are upgrading the identity service. Please try again shortly.</p>
+        <p>If this lasts longer than expected, contact your administrator.</p>
+      </div>
+    </body>
+    </html>
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -31,12 +69,16 @@ spec:
         - name: nginx
           image: nginxinc/nginx-unprivileged:1.31.7-alpine
           ports: [{ name: http, containerPort: 8080 }]
-          volumeMounts: [{ name: conf, mountPath: /etc/nginx/conf.d }]
+          volumeMounts:
+            - { name: conf, mountPath: /etc/nginx/conf.d }
+            - { name: page, mountPath: /usr/share/nginx/html }
           readinessProbe: { tcpSocket: { port: http }, periodSeconds: 5 }
           resources:
             requests: { cpu: 10m, memory: 16Mi }
             limits: { memory: 64Mi }
-      volumes: [{ name: conf, configMap: { name: kc-maint } }]
+      volumes:
+        - { name: conf, configMap: { name: kc-maint } }
+        - { name: page, configMap: { name: kc-maint-page } }
 ---
 apiVersion: v1
 kind: Service

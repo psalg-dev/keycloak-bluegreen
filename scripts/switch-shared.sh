@@ -9,17 +9,16 @@ TAG="deployment"
 target=${1:?target_version} provider=${2:?provider_version}
 active=$(state activeColor) db=$(state activeDb) from=$(state version)
 idle=$([[ $active == blue ]] && echo green || echo blue)
-# Same major.minor is the shared-DB rule (Keycloak: different major/minor on one DB is unsupported).
-# ponytail: no `kc.sh update-compatibility` pre-flight. It compares the full config, so it needs a throwaway pod with
-# the color's exact env; both colors share values-common, so it would re-check this guard. NEVER run it (or any kc.sh
-# subcommand) inside a live pod: without --optimized it re-augments into the pod's writable lib/quarkus emptyDir and
-# the next container restart boots that build (seen on 2026-11-02: db=dev-file, no stateless).
-[[ ${from%.*} == "${target%.*}" ]] || die "$from -> $target is not same major.minor: use switch-lossy.sh"
+# Same major.minor is the shared-DB rule (Keycloak: different major/minor on one DB is unsupported); the real proof is
+# the compat-check below (verify-color.sh compat: `kc.sh update-compatibility` on a THROWAWAY pod). Never run kc.sh
+# inside a live pod — without --optimized it re-augments into the pod's writable lib/quarkus emptyDir and the next
+# restart boots that build (seen 2026-11-02: db=dev-file, no stateless).
+[[ ${from%.*} == "${target%.*}" ]] || die "$from -> $target is not same major.minor: use switch-freeze.sh (prod) or switch-lossy.sh (demo)"
 
 # 1-2. Idle color on the same DB, its own Infinispan cluster.
 build_image "$target" "$provider"
 deploy_color "$idle" "$target" "$db" "$provider"
-scripts/check-cluster.sh "$idle"
+scripts/verify-color.sh "$idle" compat # isolation + the shared-DB compat pre-flight
 event deployed color="$idle" version="$target" provider="$provider"
 
 # 4. Online config through the new color (a no-op when nothing changed; with stateless the old color sees it too).
