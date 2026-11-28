@@ -13,19 +13,19 @@ auth server, `hostname-strict=false` behind several ingresses.
 
 - KinD on one host (zones are labels on one machine, `kind/cluster.yaml`), `kind load` images, no registry.
 - Jenkins in compose, running as root with `docker.sock` (`compose.yaml:17-37`).
-- A demo CA and random k8s Secrets (`scripts/certs.sh`, `scripts/lib/kc.sh:72-76`).
+- A demo CA and random k8s Secrets (`scripts/platform/certs.sh`, `scripts/lib/kc.sh:72-76`).
 - CNPG with 2 Gi volumes and no backups; Oracle: one 20 Gi PVC and no backups (`oracle/oracle.yaml.tpl`).
 - The replay source was `kubectl logs` of pod stdout until 2026-11-11; now the old color's DB (section 2.3).
 
 **Biggest gaps (ranked)**
 1. **The replay source: fixed (2026-11-11).** The replay used to read the event listener's lines from pod stdout
    (silent loss: log rotation, a crash between commit and `println`). It now reads the old color's database and diffs
-   it against the new one (`scripts/replay.sh`, section 2.3). Verified live on Postgres and Oracle 19.3.
+   it against the new one (`scripts/switch/replay.sh`, section 2.3). Verified live on Postgres and Oracle 19.3.
 2. **The DB is the single point of the design** and is under-specified for production. The demo has no backups or
    PITR. The `stateless` requirements apply: synchronous HA replication, commit latency under 10 ms, roughly 2x DB
    load. The replica-and-promote step must be re-engineered for a managed DB (section 4).
 3. **The edge is EOL.** ingress-nginx stopped receiving security fixes in March 2026. The Host guard is an nginx
-   `server-snippet` (`scripts/up.sh:29-32`) with no 1:1 equivalent elsewhere (section 3).
+   `server-snippet` (`scripts/platform/up.sh:29-32`) with no 1:1 equivalent elsewhere (section 3).
 4. **Change control is partly missing.** The dropped-field check *is* wired now: `config.sh:65` calls
    `check-config.sh <stage> <color>` after every stage, so a field config-cli silently drops fails the run. Still
    missing: images are not digest-pinned or signed, Jenkins plugins are unpinned, and no CI runs the config checks on
@@ -100,7 +100,7 @@ or vanish without notice.
 ### 2.2 Shared-DB switch (patch)
 
 **Facts**
-- Flow (`scripts/switch-shared.sh`):
+- Flow (`scripts/switch/switch-shared.sh`):
   1. Deploy the idle color on the same DB and check isolation (lines 20-23).
   2. Run online config through the idle color (26).
   3. Flip the selector (29-30).
@@ -138,7 +138,7 @@ or vanish without notice.
 
 ### 2.3 Lossy overlap + replay (minor/major)
 
-**Facts** (`scripts/switch-lossy.sh`)
+**Facts** (`scripts/switch/switch-lossy.sh`)
 1. Create a CNPG replica cluster of the active DB (lines 18-20).
 2. Freeze `/admin` and the account console only (24).
 3. Sample `pg_current_wal_lsn()` on the primary and wait for replay to reach it, by `>=`, never equality (28-34).
@@ -178,7 +178,7 @@ and what blue committed is in it, whatever happened to its pods:
 - **Sessions**: a session `<to>` holds from the copy (created before `limit`, a moment after the copy and before the
   new color existed) is deleted when `<from>` no longer has it (logout) or no longer has one of its client sessions
   (token revocation removes only that row: measured on 26.8.1; the whole session goes, as before).
-- **Fails closed** (`replay_session_diff`, `scripts/lib/kc.sh`, tested in `scripts/test-lib.sh`): an empty source
+- **Fails closed** (`replay_session_diff`, `scripts/lib/kc.sh`, tested in `scripts/test/test-lib.sh`): an empty source
   listing, or a delete set over 50 % of the copied sessions, stops the replay instead of logging everyone out.
 
 What this closes, of the old stdout source's loss paths: log rotation, pod replacement, commit-then-crash (there is no
@@ -251,7 +251,7 @@ built) instead of lossy. A short 503 on login/token is honest. A wave of `invali
 
 ### 2.4 Rollback
 
-**Facts** (`scripts/rollback.sh`)
+**Facts** (`scripts/switch/rollback.sh`)
 - Shared DB: flip back, nothing lost (lines 19-21).
 - Lossy: back to the old color *and* the old DB (a migrated schema cannot be downgraded). Green's logouts and
   creations are reverse-replayed. Everything else green wrote since the switch is lost (lines 22-35).
@@ -328,7 +328,7 @@ built) instead of lossy. A short 503 on login/token is honest. A wave of `invali
   no updates to resolve any security vulnerabilities"
   ([kubernetes.io blog, 2025-11-11](https://kubernetes.io/blog/2025/11/11/ingress-nginx-retirement/)).
   - The blog names snippet annotations as "serious security flaws".
-  - The demo pins `controller-v1.15.1`, the final release (`scripts/up.sh:9`).
+  - The demo pins `controller-v1.15.1`, the final release (`scripts/platform/up.sh:9`).
   - ingress2gateway 1.0 shipped 2026-03-20 (secondary sources, e.g.
     [collabnix](https://collabnix.com/ingress-nginx-is-retired-a-hands-on-migration-to-gateway-api-with-ingress2gateway-1-0/)).
 - **Does the switch carry over?** Yes. An `HTTPRoute` with `backendRefs: [{name: kc-active}]` keeps the selector
@@ -355,7 +355,7 @@ built) instead of lossy. A short 503 on login/token is honest. A wave of `invali
 ### 3.4 The Host guard elsewhere
 
 **What it does today.**
-- A controller-wide `server-snippet: if ($http_host != $host) { return 421; }` (`scripts/up.sh:29-32`). Any Host
+- A controller-wide `server-snippet: if ($http_host != $host) { return 421; }` (`scripts/platform/up.sh:29-32`). Any Host
   that is not the exact lower-case host without port or trailing dot gets 421 before routing.
 - Plus `proxy-set-headers` that blank `Forwarded`, `X-Forwarded-Prefix/-Ssl/-Server`, `X-Original-Host`, `X-Host`
   (`k8s/edge/ingress-nginx.yaml:11-22`).
@@ -529,12 +529,12 @@ the team would still need this repo's approach.
 
 | Secret | Demo | Production rec | Rotation notes |
 |---|---|---|---|
-| `kc-bootstrap-admin` (temp-admin) | random, k8s Secret, kept forever (`scripts/up.sh:52`, `values-common.yaml:17-20`) | Use only for bootstrap; delete the `temp-admin` user once `config-cli` exists; break-glass via a sealed, audited procedure (below) | One-time |
-| `kc-config-cli` client secret | random, k8s Secret; the client has realm role `admin` in master (`config/bootstrap/00-master-config-cli.json:11-27`) | External Secrets Operator (or Vault Agent) from Vault/cloud secret manager; **least privilege**: realm-management roles on the managed realms, not master `admin` | **Chicken-and-egg**: `config.sh` authenticates with `KEYCLOAK_CLIENTSECRET` and sets the client's secret from `KC_CONFIG_CLI_SECRET`, both from the **same** Secret (`scripts/config.sh:25-26,52`). Rotate in two phases: (1) run online with old auth + new value, (2) switch the auth Secret. Or switch config-cli to `private_key_jwt` and rotate keys instead |
-| `legacy-broker` (IdP client secret) | copied from ns `legacy` at `up` (`scripts/up.sh:60-62`) | One source of truth (secret manager) synced to both the legacy IdP and Keycloak | The legacy IdP must accept old and new secrets during the overlap; Keycloak IdP config gets the new one via the online stage |
+| `kc-bootstrap-admin` (temp-admin) | random, k8s Secret, kept forever (`scripts/platform/up.sh:52`, `values-common.yaml:17-20`) | Use only for bootstrap; delete the `temp-admin` user once `config-cli` exists; break-glass via a sealed, audited procedure (below) | One-time |
+| `kc-config-cli` client secret | random, k8s Secret; the client has realm role `admin` in master (`config/bootstrap/00-master-config-cli.json:11-27`) | External Secrets Operator (or Vault Agent) from Vault/cloud secret manager; **least privilege**: realm-management roles on the managed realms, not master `admin` | **Chicken-and-egg**: `config.sh` authenticates with `KEYCLOAK_CLIENTSECRET` and sets the client's secret from `KC_CONFIG_CLI_SECRET`, both from the **same** Secret (`scripts/config/config.sh:25-26,52`). Rotate in two phases: (1) run online with old auth + new value, (2) switch the auth Secret. Or switch config-cli to `private_key_jwt` and rotate keys instead |
+| `legacy-broker` (IdP client secret) | copied from ns `legacy` at `up` (`scripts/platform/up.sh:60-62`) | One source of truth (secret manager) synced to both the legacy IdP and Keycloak | The legacy IdP must accept old and new secrets during the overlap; Keycloak IdP config gets the new one via the online stage |
 | DB credentials | CNPG-generated `<db>-app`, copied to the new DB (`switch-lossy.sh:43-44`) | Managed DB IAM auth or secret manager with rotation | Keycloak reads the DB password at start: rotation = rolling restart, or dual users |
 | Realm signing keys | in the DB; shared by both colors (shared DB) or copied (lossy) | Keep in DB; use Keycloak's key rotation (add new active key, keep old passive until the max token lifetime passes, then disable) | Works across colors because keys live in the DB, not in the image. Never rotate during a lossy window (admin is frozen anyway); the copy carries the key set |
-| TLS (demo CA) | openssl CA (`scripts/certs.sh`), leaf for `*.localtest.me` | cert-manager with the org PKI or ACME for public hosts; trust bundle via trust-manager for the broker back channel (`trustedCertsExistingSecret`) | wl:security-fixes "Apply hazards": a CA change needs a Keycloak restart (truststore read at start) |
+| TLS (demo CA) | openssl CA (`scripts/platform/certs.sh`), leaf for `*.localtest.me` | cert-manager with the org PKI or ACME for public hosts; trust bundle via trust-manager for the broker back channel (`trustedCertsExistingSecret`) | wl:security-fixes "Apply hazards": a CA change needs a Keycloak restart (truststore read at start) |
 
 **Break-glass.**
 - Keep one emergency admin path that does not depend on config-cli: Keycloak's `kc.sh bootstrap-admin` against a
@@ -547,7 +547,7 @@ the team would still need this repo's approach.
 ## 7. Configuration management
 
 **Facts**
-- Three stages, config as JSON (`config/{bootstrap,online,maintenance}`), one Job per run (`scripts/config.sh`).
+- Three stages, config as JSON (`config/{bootstrap,online,maintenance}`), one Job per run (`scripts/config/config.sh`).
   Online sets `no-delete` for every managed type (`config.sh:28-32`).
 - **Checksums per file**: with the default, files of the same realm overwrite each other's checksum, so every run
   rewrote the realm (16 UPDATE admin events per no-op run). `IMPORT_BEHAVIORS_CHECKSUMWITHCACHEKEY=false` fixed it
@@ -557,7 +557,7 @@ the team would still need this repo's approach.
   `userProfileEnabled: true` is set [verified] (wl:slice1b-2; `config/online/10-user-profile.json:4`).
 - **Version skew**: config-cli for 26 is built against Keycloak 26.5.5 (`scripts/lib/kc.sh:118`) and runs against
   26.8.1. Fields it does not know are dropped silently (PLAN.md:128-130).
-- **The dropped-field check is a gate.** `scripts/check-config.sh` caught the userProfile bug, and `config.sh:65` runs
+- **The dropped-field check is a gate.** `scripts/verify/check-config.sh` caught the userProfile bug, and `config.sh:65` runs
   it after every stage (`check-config.sh <stage> <color>`, straight to the color's own Service), so a field
   config-cli silently drops fails the run. The pipeline inherits it through `config.sh`.
 
@@ -654,9 +654,9 @@ the team would still need this repo's approach.
 |---|---|---|
 | Keycloak `:9000/keycloak/metrics` | HTTP server request rate/latency/status per endpoint, `process_cpu_usage`, JVM heap/GC, DB pool active/pending | Exposed, not scraped (ai-memory 0061a8a7: `/keycloak/metrics` = 200) |
 | Keycloak event metrics | login/refresh/logout success/error counts | Not enabled. **Rec**: enable Keycloak's user-event metrics |
-| Edge | per-request status + upstream pod (switch moment, drain curve) | ingress-nginx :10254 exposes only Go/promhttp metrics, **no `nginx_ingress_controller_requests`** in this build (ai-memory 0061a8a7, ee8d9d2d; not in the worklogs). Truth comes from the access log: `scripts/edge-log.sh` (parses it into a per-request switch timeline; not used by the gate) |
+| Edge | per-request status + upstream pod (switch moment, drain curve) | ingress-nginx :10254 exposes only Go/promhttp metrics, **no `nginx_ingress_controller_requests`** in this build (ai-memory 0061a8a7, ee8d9d2d; not in the worklogs). Truth comes from the access log: `scripts/report/edge-log.sh` (parses it into a per-request switch timeline; not used by the gate) |
 | DB | commit latency, replication lag (sync standby), connections, lock waits, outbox table size/oldest row | Nothing collected. CNPG exports Prometheus metrics; enable a PodMonitor |
-| JGroups/Infinispan | cluster view size per color (`ISPN000094` log lines, `scripts/check-cluster.sh:18-29`) | Checked once at deploy. **Rec**: alert when a view size differs from replicas, or a foreign member appears |
+| JGroups/Infinispan | cluster view size per color (`ISPN000094` log lines, `scripts/verify/check-cluster.sh:18-29`) | Checked once at deploy. **Rec**: alert when a view size differs from replicas, or a foreign member appears |
 | Replay | lines read per pod, applied, failed | Counts only in the `replay` event (`replay.sh:44`) |
 | Clock | NTP offset per node | None |
 

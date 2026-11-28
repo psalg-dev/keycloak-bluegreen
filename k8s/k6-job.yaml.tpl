@@ -1,4 +1,4 @@
-# k6 load Job (envsubst: LOGIN_RATE REFRESH_VUS LOGOUT_VUS APP_VUS DURATION). Rendered + applied by scripts/load.sh start.
+# k6 load Job (envsubst: LOGIN_RATE REFRESH_VUS LOGOUT_VUS APP_VUS DURATION). Rendered + applied by scripts/load/load.sh start.
 # Talks to the public URLs via ingress (CoreDNS rewrite), so it needs no kc-<color>-keycloak-client label.
 # TLS: Go honours SSL_CERT_FILE, so k6 trusts the demo CA without insecureSkipTLSVerify (verified with k6 2.3.0).
 # ponytail: k6's lines go to a file on an emptyDir and the container then sleeps; `load.sh collect` cats the file.

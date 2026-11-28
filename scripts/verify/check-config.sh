@@ -6,7 +6,7 @@
 # check-config.sh <stage> [color]: with a color, read that color's Keycloak directly (port-forward), not via the
 # ingress, e.g. green on its own DB before a lossy switch. config.sh runs this after every stage: a hard gate.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="verification"
 stage=${1:?stage}

@@ -1,5 +1,5 @@
 # Test apps (docs/test-apps-contract.md): instruments that measure what a real OIDC client and resource server see during
-# a cutover. NOT part of blue/green. Namespace apps, Secrets demo-ca/localtest-tls/test-apps: scripts/up.sh.
+# a cutover. NOT part of blue/green. Namespace apps, Secrets demo-ca/localtest-tls/test-apps: scripts/platform/up.sh.
 # ponytail: 1 replica each, in-memory sessions; they are instruments, not what is under test.
 apiVersion: apps/v1
 kind: Deployment

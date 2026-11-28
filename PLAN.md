@@ -62,7 +62,7 @@ Users: the legacy IdP has 5k users. Keycloak has users 1-4000 pre-linked (federa
 `legacy-net1`); 4001-5000 hit first-broker-login on their first login (exercises the creation-replay path).
 
 Demos are STANDALONE (user's choice): `scripts/demo.sh <patch|minor|major|all>`.
-- Each case starts with `scripts/reset.sh`: uninstall both colors, delete every `pg-*`, delete the `load` Jobs, and recreate `pg-1`.
+- Each case starts with `scripts/platform/reset.sh`: uninstall both colors, delete every `pg-*`, delete the `load` Jobs, and recreate `pg-1`.
 - Then it bootstraps blue at the case's FROM version (config bootstrap + online, seed users), warms up 2 min under load, and runs the case's switch under load.
 - `all` = the three cases in sequence, with a reset between them.
 - One case = one Jenkins build (param `CASE`). The legacy IdP, ingress, CNPG operator and Jenkins survive resets.
@@ -160,7 +160,7 @@ Kubeconfig via `kind get kubeconfig --internal`.
 - Settings for all stages: `import.remote-state.enabled=true`, `import.var-substitution.enabled=true`
   (client secrets from env), `import.validate=true`. Keep `import.managed.*` at the defaults except
   `no-delete` in online (online must never delete).
-- Users are test data, not config. `scripts/seed-users.sh` pre-links users 1-4000 via admin
+- Users are test data, not config. `scripts/config/seed-users.sh` pre-links users 1-4000 via admin
   `partialImport` (`federatedIdentities: [{identityProvider: legacy, userId: <legacy sub>, userName}]`,
   no credentials), not via config-cli.
 - The bootstrap realm sets `ssoSessionIdleTimeout`/`ssoSessionMaxLifespan` long enough (2h/10h) for the
@@ -196,7 +196,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 ## Invariants (all slices)
 - caveman + ponytail. Bash only (`set -euo pipefail`). No script over ~150 lines; shared functions go in `scripts/lib/kc.sh`.
 - Production realism, not dev mode:
-  - `kc.sh start --optimized`, `KC_HOSTNAME=https://kc.localtest.me/keycloak`, hostname strict, `KC_PROXY_HEADERS=xforwarded`, TLS at ingress (CA + cert from `scripts/certs.sh`, openssl).
+  - `kc.sh start --optimized`, `KC_HOSTNAME=https://kc.localtest.me/keycloak`, hostname strict, `KC_PROXY_HEADERS=xforwarded`, TLS at ingress (CA + cert from `scripts/platform/certs.sh`, openssl).
   - Per pod: requests 1 CPU / 1.5Gi, limit 2Gi. Anti-affinity + topologySpread across zones. PDB `minAvailable: 2` (mirrors prod: 3 AZs, 2 guaranteed replicas).
   - Readiness `GET /health/ready` on management port 9000. Liveness `/health/live` (period 10s, not the chart's 1s).
   - `preStop: sleep 15`, `terminationGracePeriodSeconds: 60`.
@@ -208,16 +208,16 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 ## Slice 1: platform + blue Keycloak (bootstrap)
 - **Files**: create `compose.yaml`, `images/launcher/Dockerfile`, `images/jenkins/Dockerfile` (stub,
   filled in Slice 7), `images/keycloak/Dockerfile`, `images/keycloak/liblog.sh`, `kind/cluster.yaml`,
-  `scripts/up.sh`, `scripts/down.sh`, `scripts/certs.sh`, `scripts/lib/kc.sh`, `k8s/postgres/pg.yaml.tpl`,
+  `scripts/platform/up.sh`, `scripts/platform/down.sh`, `scripts/platform/certs.sh`, `scripts/lib/kc.sh`, `k8s/postgres/pg.yaml.tpl`,
   `k8s/edge/{kc-active.yaml,ingress.yaml}`, `helm/values-common.yaml` (no per-color file: the chart tpl-renders
-  extraEnvVars, so the cluster name is `{{ .Release.Name }}`), `scripts/check-cluster.sh`, `scripts/smoke.sh`, `scripts/test-lib.sh`
+  extraEnvVars, so the cluster name is `{{ .Release.Name }}`), `scripts/verify/check-cluster.sh`, `scripts/verify/smoke.sh`, `scripts/test/test-lib.sh`
 - **Contract**:
-  - `scripts/up.sh`: idempotent. Creates cluster `kc`, installs ingress-nginx, CNPG, certs, `pg-1`, and builds +
+  - `scripts/platform/up.sh`: idempotent. Creates cluster `kc`, installs ingress-nginx, CNPG, certs, `pg-1`, and builds +
     `kind load`s `kc-demo:<ver>-p<provider>`.
   - `scripts/lib/kc.sh deploy_color <color> <version> <db>`: helm upgrade --install with `--wait`.
   - `kc.sh set_active <color>`: patches the `kc-active` selector and writes the `kc-state` ConfigMap.
-  - Example: `deploy_color blue 26.7.5 pg-1 && set_active blue` -> `scripts/smoke.sh` (in-cluster, TLS verified against the demo CA) gets `"issuer":"https://kc.localtest.me/keycloak/realms/master"` and an admin token.
-- **Tests**: `scripts/check-cluster.sh blue` asserts: 3 Ready pods on 3 distinct zones; the JGroups view
+  - Example: `deploy_color blue 26.7.5 pg-1 && set_active blue` -> `scripts/verify/smoke.sh` (in-cluster, TLS verified against the demo CA) gets `"issuer":"https://kc.localtest.me/keycloak/realms/master"` and an admin token.
+- **Tests**: `scripts/verify/check-cluster.sh blue` asserts: 3 Ready pods on 3 distinct zones; the JGroups view
   has size 3 and contains only kc-blue pods (grep pod logs for `ISPN000094`); `kc-state.activeColor=blue`.
 - **Regression scope**: none (pure create)
 - **Done**: `docker compose up launcher` on a clean box ends with exit 0 and the check passes. A browser on the host reaches the admin console via TLS.
@@ -227,7 +227,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 ## Slice 1b: legacy IdP (Spring Authorization Server)
 - **Files**: create `legacy-idp/pom.xml`, `legacy-idp/src/main/java/demo/legacy/{LegacyIdpApplication,SecurityConfig,Users}.java`,
   `legacy-idp/src/main/resources/application.yaml`, `legacy-idp/src/test/java/demo/legacy/*Test.java`,
-  `images/legacy-idp/Dockerfile`, `k8s/legacy/{deployment.yaml,ingress.yaml}`; edit `scripts/up.sh` (build, load, apply)
+  `images/legacy-idp/Dockerfile`, `k8s/legacy/{deployment.yaml,ingress.yaml}`; edit `scripts/platform/up.sh` (build, load, apply)
 - **DONE 3f81fa8** (two hosts, see "Two networks"; Boot auto-config from application.yaml + users and claims beans).
 - **Contract**: issuer follows the host, `https://legacy-netN.localtest.me`. Users `user0001`..`user5000`, password from env
   `LEGACY_USER_PASSWORD`, encoded ONCE at startup and shared by all users. Claim `sub` = username,
@@ -245,11 +245,11 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 - **Files**: create `config/bootstrap/00-master-config-cli.yaml`, `config/bootstrap/10-demo-realm.yaml`,
   `config/online/*.yaml` (client `k6-app` confidential + redirect `https://app.localtest.me/cb`,
   scope `tenant`, flow `browser-demo`, theme `demo`, event listener), `config/maintenance/10-bind-browser-demo.yaml`,
-  `k8s/config-cli-job.yaml.tpl`, `scripts/config.sh`, `scripts/seed-users.sh`, `scripts/check-config.sh`
+  `k8s/config-cli-job.yaml.tpl`, `scripts/config/config.sh`, `scripts/config/seed-users.sh`, `scripts/verify/check-config.sh`
 - **Contract**:
-  - `scripts/config.sh <stage> <color>`: runs the Job against `http://kc-<color>.keycloak:80` (internal,
+  - `scripts/config/config.sh <stage> <color>`: runs the Job against `http://kc-<color>.keycloak:80` (internal,
     bypasses ingress, so it also works during a freeze) and waits until it completes.
-  - `scripts/check-config.sh <stage>`: exports the realm via the admin API and asserts every
+  - `scripts/verify/check-config.sh <stage>`: exports the realm via the admin API and asserts every
     leaf key/value in `config/<stage>/*.yaml` appears in the export (jq). This is the dropped-field check.
   - Example: `config.sh online blue && check-config.sh online` -> exit 0. Corrupting a value in the export -> exit 1, naming the path.
 - **Tests**: re-running every stage twice is a no-op (second run's admin-event count = 0).
@@ -284,7 +284,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 - **Depends on**: 1 (image); runtime check needs 2
 
 ## Slice 4: load + gate
-- **Files**: create `load/k6/flows.js`, `k8s/k6-job.yaml.tpl`, `scripts/load.sh`, `scripts/gate.sh`
+- **Files**: create `load/k6/flows.js`, `k8s/k6-job.yaml.tpl`, `scripts/load/load.sh`, `scripts/gate/gate.sh`
 - **Contract**:
   - k6 scenarios (constant arrival rate, 10 min max, stopped by `load.sh stop`):
     - `login`: full brokered auth-code flow with manual redirects (redirects: 0), each hop logged:
@@ -309,7 +309,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
     - **shared** (patch case): >= 1 login with a hop before `switch` and the next hop after it, all succeeded; every refresh token issued before `switch` refreshes OK after it; 0 `invalid_grant` in total.
     - **minor (lossy)**: refresh tokens issued before `copy_point` refresh OK after `switch`. `invalid_grant` happens only to sessions created in `[copy_point, switch]`, and each of those re-logins OK. After `replay_done`, every `logout_probe` gets `invalid_grant` (logged out stays logged out). 503 only on `/admin` + `/account` in the window. Prints `lossy_seconds`, `sessions_lost`, `relogins`, `logouts_replayed`, `users_replayed`, `resurrection_seconds` (time between `switch` and `replay_done` during which a logged-out session could still refresh on green; reported, not gated).
   - Example: a synthetic file where one 502 lands 2 s after `switch` -> `gate.sh shared` exit 1, printing that line.
-- **Tests**: `scripts/test-gate.sh` feeds synthetic fixtures (`load/fixtures/*.jsonl`) -> expected exits:
+- **Tests**: `scripts/test/test-gate.sh` feeds synthetic fixtures (`load/fixtures/*.jsonl`) -> expected exits:
   - pass-shared -> 0
   - 5xx -> 1
   - broken in-flight login -> 1
@@ -325,7 +325,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 - **Depends on**: 2, 3
 
 ## Slice 5: patch case (shared-DB switch)
-- **Files**: create `scripts/switch-shared.sh`, `scripts/demo.sh`, `scripts/reset.sh`, `cases.env`; edit `scripts/lib/kc.sh` (add `drain_color`, `kill_one`)
+- **Files**: create `scripts/switch/switch-shared.sh`, `scripts/demo.sh`, `scripts/platform/reset.sh`, `cases.env`; edit `scripts/lib/kc.sh` (add `drain_color`, `kill_one`)
 - **Contract**: `switch-shared.sh <target_version> <provider_version>`; `demo.sh patch` = reset -> bootstrap blue 26.8.0 provider v1 -> load -> `switch-shared.sh 26.8.1 2` -> gate.
   0. Pre-flight: `kc.sh update-compatibility metadata` on the active color, then `check` with the target
      image (`--features=rolling-updates:v2`). A non-zero exit aborts: the change is not shared-DB-safe and must use the lossy path.
@@ -352,7 +352,7 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
 - **Depends on**: 4
 
 ## Slice 6: minor case (per-color DB, lossy overlap + replay)
-- **Files**: create `scripts/switch-lossy.sh`, `scripts/replay.sh`, `k8s/postgres/pg-replica.yaml.tpl`,
+- **Files**: create `scripts/switch/switch-lossy.sh`, `scripts/switch/replay.sh`, `k8s/postgres/pg-replica.yaml.tpl`,
   `k8s/edge/{kc-maint.yaml,kc-gate.yaml}`; edit `scripts/lib/kc.sh` (`freeze`,
   `unfreeze`, `wait_replica_lsn`, `promote_db`)
 - **Contract**: `switch-lossy.sh <target_version>` (shared by minor + major); `demo.sh minor` = reset -> bootstrap blue 26.7.5 -> load -> `switch-lossy.sh 26.8.1` -> `gate.sh lossy`.
@@ -420,11 +420,11 @@ If the 25 vs 26 SPI forces a code difference, isolate it in one class per profil
   upgrade: a property of Keycloak, not of this setup).
 - **Regression scope**: `demo.sh patch` and `demo.sh minor` still green (shared image/values code)
 - **Done**: gate green, or the cross-major token result documented with evidence and a decision.
-- **Don't touch**: `scripts/switch-lossy.sh`, `scripts/replay.sh`, load/
+- **Don't touch**: `scripts/switch/switch-lossy.sh`, `scripts/switch/replay.sh`, load/
 - **Depends on**: 6
 
 ## Slice 6r: rollback drills (user, 2026-11-03)
-- **Files**: `scripts/rollback.sh`, `KEEP_OLD=true` in both switch scripts (old color stays up for the hold),
+- **Files**: `scripts/switch/rollback.sh`, `KEEP_OLD=true` in both switch scripts (old color stays up for the hold),
   `kc-state.previous{Color,Db,Version}` (set_active), cases `patch-rollback` / `minor-rollback` in cases.env,
   gate modes `shared-rollback` / `lossy-rollback` (subagent, branch gate-rollback).
 - **shared**: flip back, same DB, nothing lost. Same zero-downtime gate as forward, across BOTH flips.
@@ -491,7 +491,7 @@ fixtures and `gate.sh` (no cluster) can run in parallel with 2 and 3. Slice 7's 
   RP-initiated logout + the event listener.
 - Replay read the demo-replay listener's lines from blue's stdout until 2026-11-11 (a crash between commit and
   println or log rotation dropped lines silently). It now diffs the old color's DB against the new one
-  (`scripts/replay.sh`; `docs/production-readiness.md` 2.3). The listener still prints; nothing reads it.
+  (`scripts/switch/replay.sh`; `docs/production-readiness.md` 2.3). The listener still prints; nothing reads it.
 - Admin events are not replayed (`ReplayEventListener.onEvent(AdminEvent)` is a no-op): an admin-API logout, user
   delete or role change that reaches blue in the window (the edge is frozen, so only through blue's own Service) is
   lost. Replayed users carry the realm roles and groups they had at creation, nothing granted later.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Unit tests for replay_session_diff (scripts/lib/kc.sh): the session-id diff that decides which copied
 # sessions a switch/rollback must delete. Pure awk over fixture files, no cluster. Fixtures mirror
-# scripts/test-lib.sh exactly.
+# scripts/test/test-lib.sh exactly.
 
 setup() {
   cd "$BATS_TEST_TMPDIR"

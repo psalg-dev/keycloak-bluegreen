@@ -6,7 +6,7 @@
 # creations from that window are replayed onto green. Only admin and the account console are frozen (503). Every step
 # writes an event to out/events.jsonl for the gate.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="deployment"
 target=${1:?target_version}
@@ -28,7 +28,7 @@ trap 'unfreeze >/dev/null 2>&1 || true' EXIT # a failed copy must not leave admi
 event window_start
 
 # 3-5. Copy point .. green's DB is a writable copy of it (events copy_point, promoted). Blue keeps writing; what it
-#      writes from here on is replayed from its DB (scripts/replay.sh). limit: after the copy, before green exists,
+#      writes from here on is replayed from its DB (scripts/switch/replay.sh). limit: after the copy, before green exists,
 #      so every session green's DB holds from before it came out of the copy.
 db_copy_cut "$src" "$new"
 limit=$(date -u +%FT%TZ)
@@ -38,25 +38,25 @@ before=$(db_changesets "$new")
 deploy_color "$idle" "$target" "$new" 1
 after=$(db_changesets "$new")
 event migration db="$new" from="$from" to="$target" changesets_before="$before" changesets_after="$after"
-scripts/check-cluster.sh "$idle"
+scripts/verify/check-cluster.sh "$idle"
 
 # 7. Config on green's own DB before it takes traffic (maintenance stage only when asked).
-scripts/config.sh online "$idle"
-[[ ${RUN_MAINTENANCE:-false} =~ ^(true|1)$ ]] && scripts/config.sh maintenance "$idle"
+scripts/config/config.sh online "$idle"
+[[ ${RUN_MAINTENANCE:-false} =~ ^(true|1)$ ]] && scripts/config/config.sh maintenance "$idle"
 
 # 8-10. Replay, switch, replay at once, drain, replay again (catches what blue wrote during the drain).
-scripts/replay.sh "$active" "$idle" "$src" "$new" "$limit"
+scripts/switch/replay.sh "$active" "$idle" "$src" "$new" "$limit"
 event switch from="$active" to="$idle"
 set_active "$idle" "$new" "$target"
 event flipped to="$idle" # ingress-nginx routes to the new color now (set_active waits for it; gate: acrossflip)
 # right away: users the old color created since the first replay, before the person logs in on the new color and it
 # makes a duplicate (replay.sh repairs any that slip through); the post-drain replay below catches in-flight stragglers
-scripts/replay.sh "$active" "$idle" "$src" "$new" "$limit"
+scripts/switch/replay.sh "$active" "$idle" "$src" "$new" "$limit"
 sleep "${DRAIN_SECONDS:-15}"
-scripts/replay.sh "$active" "$idle" "$src" "$new" "$limit"
+scripts/switch/replay.sh "$active" "$idle" "$src" "$new" "$limit"
 event replay_done
 
-# 11. Unfreeze. 12. KEEP_OLD=true: old color + old DB stay up for scripts/rollback.sh (it reverse-replays green's
+# 11. Unfreeze. 12. KEEP_OLD=true: old color + old DB stay up for scripts/switch/rollback.sh (it reverse-replays green's
 #     logouts/creations and flips back). Otherwise the old color is scaled down; its DB stays as a last-resort copy.
 unfreeze
 trap - EXIT

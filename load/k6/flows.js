@@ -1,6 +1,6 @@
 // flows.js: load for the Keycloak blue-green demo (PLAN.md Slice 4). Run: k6 run --log-format=raw flows.js
 //
-// Every request logs ONE JSON line via console.log. scripts/gate.sh reads exactly these fields:
+// Every request logs ONE JSON line via console.log. scripts/gate/gate.sh reads exactly these fields:
 //   t_start, t_end  ISO-8601 UTC with ms (same format as `t` in out/events.jsonl)
 //   scenario        login | refresh | relogin (silent re-login of a refresh session after invalid_grant) | logout | reads
 //   step            login hops:  login_kc_auth, login_legacy_authorize, login_legacy_form, login_legacy_post,

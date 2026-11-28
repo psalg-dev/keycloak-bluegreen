@@ -19,7 +19,7 @@ pf=$!
 bundle=$(mktemp)
 trap 'kill $pf 2>/dev/null; rm -f "$bundle"' EXIT
 # Trust: public CAs (kcwarden asks GitHub for the latest Keycloak) + the demo CA (Secret demo-ca). Python >= 3.13
-# verifies X509-strict: a demo CA made before scripts/certs.sh set keyUsage is rejected ("CA cert does not include key
+# verifies X509-strict: a demo CA made before scripts/platform/certs.sh set keyUsage is rejected ("CA cert does not include key
 # usage extension"); see certs.sh for regenerating it.
 cat /etc/ssl/certs/ca-certificates.crt "$(ca_file)" > "$bundle"
 export REQUESTS_CA_BUNDLE=$bundle

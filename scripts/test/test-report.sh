@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# test-report.sh [out-dir]: runs scripts/report.sh and checks the page: it exists, embeds valid JSON with one case
+# test-report.sh [out-dir]: runs scripts/report/report.sh and checks the page: it exists, embeds valid JSON with one case
 # (= one tab) per <out-dir>/<case>/k6.jsonl in cases.env order, references no external src/href URL, and every case's
 # failure-mode table lists exactly the contract ids (docs/test-apps-contract.md), in contract order.
 # Without an argument it builds its input from the gate fixtures (load/fixtures) in a temp dir, so it runs anywhere;
 # with one (e.g. out/samples) it judges that dir's real/synthetic runs.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="test"
 
@@ -24,7 +24,7 @@ else
     for f in $frags; do [[ ! -f $F/$f.k6.jsonl ]] || cat "$F/$f.k6.jsonl"; done > "$dir/$c/k6.jsonl"
     for f in $frags; do [[ ! -f $F/$f.apps.jsonl ]] || cat "$F/$f.apps.jsonl"; done > "$dir/$c/apps.jsonl"
     cp "$F/$events.events.jsonl" "$dir/$c/events.jsonl"
-    scripts/gate.sh "$mode" "$dir/$c/k6.jsonl" "$dir/$c/events.jsonl" "$dir/$c/apps.jsonl" > "$dir/$c/gate.txt" 2>/dev/null || true
+    scripts/gate/gate.sh "$mode" "$dir/$c/k6.jsonl" "$dir/$c/events.jsonl" "$dir/$c/apps.jsonl" > "$dir/$c/gate.txt" 2>/dev/null || true
   done <<'EOF'
 patch|shared|shared-base shared-inflight-ok app-shared app-shared-log app-bc app-fc app-fc-event app-kc app-kc-bc-ok app-kc-fc-ok|shared
 patch-rollback|shared-rollback|shared-rb-base shared-rb-inflight|shared-rollback
@@ -40,7 +40,7 @@ check() { local name=$1; shift; if "$@"; then echo "ok   $name"; else echo "FAIL
 data() { jq -e "$@" <<<"$json" >/dev/null; } # data <jq filter> [jq args]: true when the filter yields true
 no_url() { ! grep -Eiq "$1" "$html"; }
 
-scripts/report.sh "$dir"
+scripts/report/report.sh "$dir"
 html=$dir/report.html
 json=$(sed -n '/<script id="data" type="application\/json">/{n;p;q;}' "$html")
 want=$(awk '!/^#/ && NF {print $1}' cases.env | while read -r c; do [[ ! -f $dir/$c/k6.jsonl ]] || echo "$c"; done | jq -Rsc 'split("\n") | map(select(. != ""))')

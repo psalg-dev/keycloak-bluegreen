@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Self-check for scripts/lib/kc.sh helpers that need no cluster.
 set -euo pipefail
-lib="$(cd "$(dirname "$0")" && pwd)/lib/kc.sh"
+lib="$(cd "$(dirname "$0")/.." && pwd)/lib/kc.sh"
 cd "$(mktemp -d)"
-# shellcheck source=SCRIPTDIR/lib/kc.sh
+# shellcheck source=SCRIPTDIR/../lib/kc.sh
 . "$lib"
 
 event switch from=blue to=green
@@ -53,7 +53,7 @@ if (replay_session_diff many_us part_us empty empty 100 0) >/dev/null 2>&1; then
 [[ $(REPLAY_MAX_DELETE_PCT=80 replay_session_diff many_us part_us empty empty 100 0 | wc -l) -eq 70 ]] || { echo "FAIL REPLAY_MAX_DELETE_PCT"; exit 1; }
 # every script outside lib/ runs as a command (Jenkins, other scripts): committed 100755. Windows checkouts don't record
 # chmod, so a new script lands 100644 and fails with exit 126 at its first call (purge-sessions.sh, laptop build #31)
-noexec=$(git -C "$(dirname "$lib")/../.." ls-files -s 'scripts/*.sh' 'oracle/*.sh' \
+noexec=$(git -C "$(dirname "$lib")/../.." ls-files -s 'scripts/*.sh' 'scripts/*/*.sh' 'oracle/*.sh' \
   | awk '$1 != "100755" && $4 !~ /\/lib(\/|\.sh$)/ && $4 != "oracle/db.sh" {print $4}')
 [[ -z $noexec ]] || { echo "FAIL not executable in git (git update-index --chmod=+x): $noexec"; exit 1; }
 echo "OK test-lib"

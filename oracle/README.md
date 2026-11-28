@@ -124,7 +124,7 @@ Once on Oracle, the blue/green mechanisms in this branch apply to Keycloak upgra
   `db_copy_cut` (SCN, Data Pump, row-count check), `db_helm_args`.
 - `oracle/check-db.sh <db>`: the schema has tables and `DATABASECHANGELOG` rows; called by
   `deploy_color` after Helm reports Ready. "Pod Ready" is not proof Keycloak used the schema.
-- `scripts/switch-lossy.sh`: SCN copy point, Data Pump export/import, `copy_ready` and
+- `scripts/switch/switch-lossy.sh`: SCN copy point, Data Pump export/import, `copy_ready` and
   `promoted` events carry `scn`; `copy_point` carries `scn`.
 - Gate: `db_copy_matches_source` (row counts, source AS OF the copy SCN vs the copy) + the existing lossy rules;
   `sessions_lost` counts every session born in the window, `sessions_lost_observed` the ones k6 came back to.

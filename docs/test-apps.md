@@ -12,13 +12,13 @@ them and the decisions the contract left open.
 Both: Spring Boot 4.1.2, Java 25, GraalVM native images (distroless), 1 replica in ns `apps`.
 
 ## Bring-up
-`scripts/up.sh` does everything (idempotent): ns `apps`, Secrets `demo-ca` + `localtest-tls` (`scripts/certs.sh`),
+`scripts/platform/up.sh` does everything (idempotent): ns `apps`, Secrets `demo-ca` + `localtest-tls` (`scripts/platform/certs.sh`),
 Secret `test-apps` (generated once, copied to ns `keycloak` for config-cli), image builds (tests run inside the build),
 `kind load`, `k8s/apps/test-apps.yaml.tpl`, rollout wait. The Keycloak clients come from
-`config/online/70-test-apps.json` (`scripts/config.sh online <color>`).
+`config/online/70-test-apps.json` (`scripts/config/config.sh online <color>`).
 
 **`config.sh` needs Secret `test-apps` in ns `keycloak`.** On a cluster brought up before the test apps existed, run
-`scripts/up.sh` once (it creates the Secret before any config stage); otherwise the config-cli pod cannot start.
+`scripts/platform/up.sh` once (it creates the Secret before any config stage); otherwise the config-cli pod cannot start.
 
 Debug build on the JVM instead of native: `docker build --build-arg MODE=jvm -f images/testclient/Dockerfile testclient`.
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# preflight.sh: fail fast, with one sentence, when this machine cannot run the demo. Run by scripts/up.sh first;
-# run it directly on a fresh clone (`bash scripts/preflight.sh`, or `docker compose run --rm launcher bash
-# scripts/preflight.sh`). Checks, in the order that bites: docker daemon, Docker VM memory vs PROFILE, host ports
+# preflight.sh: fail fast, with one sentence, when this machine cannot run the demo. Run by scripts/platform/up.sh first;
+# run it directly on a fresh clone (`bash scripts/platform/preflight.sh`, or `docker compose run --rm launcher bash
+# scripts/platform/preflight.sh`). Checks, in the order that bites: docker daemon, Docker VM memory vs PROFILE, host ports
 # 443 (kind) and 8081 (Jenkins), the tools the scripts call, and *.localtest.me DNS. It never changes anything.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="preflight"
 

@@ -1,6 +1,6 @@
 # Rules for the k6 `app` scenario + out/apps.jsonl (docs/test-apps-contract.md). Appended to scripts/gate/prelude.jq,
 # so it uses its bindings ($L, $mode, $base, event times, lossok, verdict/skip/info ...). Each r_* yields {r, d, bad?};
-# the *_sets / *_judged defs behind them are what scripts/report.sh reuses, so gate and report judge alike.
+# the *_sets / *_judged defs behind them are what scripts/report/report.sh reuses, so gate and report judge alike.
 ($a | map(. + {ts: (.t | ts)})) as $A
 | [$L[] | select(.scenario == "app")] as $P
 # One object per app session (login_id). born = t_end of the app callback hop (the code exchange happens in the app);

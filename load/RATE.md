@@ -8,7 +8,7 @@ The rate is the same for every case on purpose: patch, the rollbacks and the los
 
 ## Rates
 
-Set in `scripts/lib/kc.sh` (per `PROFILE`), `scripts/load.sh` and `load/k6/flows.js`.
+Set in `scripts/lib/kc.sh` (per `PROFILE`), `scripts/load/load.sh` and `load/k6/flows.js`.
 
 | scenario | default + laptop | executor |
 |---|---|---|
@@ -32,7 +32,7 @@ cutting the rate mainly shrinks collection, the gate (`~1 min per 100 000 lines`
 ## CPU headroom
 
 Slice 4's bar: Keycloak CPU stays comfortably below its capacity at this rate, so an overload 5xx cannot pose as a
-switch failure. Measured per pod with `scripts/mem-sample.sh` (`mcpu`, kubelet summary API, every 15 s).
+switch failure. Measured per pod with `scripts/load/mem-sample.sh` (`mcpu`, kubelet summary API, every 15 s).
 
 At 18 logins/s (build #41) the busiest Keycloak pod used ~3.2 cores, the legacy IdP ~3.2 cores (it OOM-killed at
 768Mi until the stand-in got 1.5 GiB and 65% heap); the pods have no CPU limit, the host has 32 cores. At 2 logins/s

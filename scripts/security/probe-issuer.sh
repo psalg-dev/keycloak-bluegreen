@@ -13,7 +13,7 @@ spoofs=('X-Forwarded-Host: evil.example' 'X-Forwarded-Proto: http' 'X-Forwarded-
   'Forwarded: host=evil.example;proto=http' 'X-Original-Host: evil.example' 'X-Forwarded-Server: evil.example'
   'X-Forwarded-Prefix: /evil')
 # Non-canonical Host (HOST / UPPER replaced per target): nginx routes it to the host's server (case-insensitive, trailing
-# dot and port ignored) and used to forward it raw. The edge must answer exactly 421 (server-snippet, scripts/up.sh);
+# dot and port ignored) and used to forward it raw. The edge must answer exactly 421 (server-snippet, scripts/platform/up.sh);
 # any other answer, an issuer above all, is a FAIL.
 hosts=('HOST:8443' 'HOST:443' 'UPPER' 'HOST.')
 n=0

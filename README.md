@@ -49,7 +49,7 @@ one each in `minor`/`major` (green gets a copy of blue's at a copy point).
 Requirements: Docker with about 16 GB for the containers (measured peaks per engine: Results), git,
 bash with `curl`, `jq` and `openssl` on the host (Git Bash works on Windows). Everything else (kind, kubectl, helm,
 Maven, GraalVM, k6) runs in containers. Hostnames are `*.localtest.me`, which resolve to 127.0.0.1 publicly.
-`bash scripts/preflight.sh` (the launcher runs it first) checks exactly that: Docker daemon, Docker VM memory for the
+`bash scripts/platform/preflight.sh` (the launcher runs it first) checks exactly that: Docker daemon, Docker VM memory for the
 profile, ports 443 and 8081, the host tools and the DNS record, and stops with one sentence instead of failing halfway
 through a cluster build.
 
@@ -63,14 +63,14 @@ docker compose run --rm launcher
 
 Oracle instead of Postgres: `DB_ENGINE=oracle docker compose run --rm launcher` (and `DB_ENGINE=oracle` on every later
 launcher command, or the Jenkins build parameter `DB_ENGINE`). The engine is recorded on the cluster; a run with the
-other engine stops before it changes anything. To change engines: `bash scripts/down.sh`, then bring up again.
+other engine stops before it changes anything. To change engines: `bash scripts/platform/down.sh`, then bring up again.
 
 ```bash
 docker compose up -d jenkins
 ```
 
 1. `jenkins-secret.sh` generates the Jenkins admin password into `out/jenkins-admin-password` (gitignored).
-2. The launcher runs `scripts/up.sh`: KinD cluster (1 control plane + 3 workers labelled zones a/b/c), ingress-nginx,
+2. The launcher runs `scripts/platform/up.sh`: KinD cluster (1 control plane + 3 workers labelled zones a/b/c), ingress-nginx,
    the database platform (CNPG operator, or the 6 GiB Oracle 19.3 instance), certificates (demo CA in `out/certs/ca.crt`), the legacy IdP, the two native test apps,
    and a first blue Keycloak on the first database (`pg-1` / schema `kc1`). Idempotent; the first run builds images
    (a few minutes; Oracle 19.3 also creates its database, 15-20 minutes).
@@ -83,7 +83,7 @@ docker compose up -d jenkins
 
 Without Jenkins: `docker compose run --rm launcher bash scripts/demo.sh minor` (or `all`, or one phase:
 `demo.sh minor switch`). Results land in `out/<case>/` (Oracle: `out/oracle/<case>/`): `k6.jsonl`, `apps.jsonl`, `events.jsonl`, `gate.txt`, the
-Keycloak logs of each color, and `bash scripts/report.sh` writes `out/report.html` (`scripts/report.sh out/oracle` for the Oracle one).
+Keycloak logs of each color, and `bash scripts/report/report.sh` writes `out/report.html` (`scripts/report/report.sh out/oracle` for the Oracle one).
 
 ### Live demo, for an audience
 
@@ -104,7 +104,7 @@ on the host; the client secret, the legacy user password and the CA come from th
 Admin console: <https://kc-net1.localtest.me/keycloak/admin> (trust `out/certs/ca.crt`; user `temp-admin`, password:
 `kubectl -n keycloak get secret kc-bootstrap-admin -o jsonpath='{.data.password}' | base64 -d`).
 
-Tear down: `bash scripts/down.sh`, then `docker compose down -v`.
+Tear down: `bash scripts/platform/down.sh`, then `docker compose down -v`.
 
 ### On a 16 GB laptop
 
@@ -129,7 +129,7 @@ profile: the 3-zone spread, a pod kill that leaves 2 serving pods per color (her
 
 ## How a run is judged
 
-- **Gate** (`scripts/gate.sh`, rules explained in `scripts/gate/why.tsv`, printed under each row): no 5xx; issuer
+- **Gate** (`scripts/gate/gate.sh`, rules explained in `scripts/gate/why.tsv`, printed under each row): no 5xx; issuer
   stable per network; same `sub` per user across versions; in-flight logins and refresh tokens survive (patch);
   pre-copy sessions survive and only window-born sessions are lost, each followed by a successful re-login (lossy);
   green's database copy is proven against the source (`db_copy_matches_source`: Postgres replica replayed past the

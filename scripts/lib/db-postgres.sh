@@ -54,6 +54,7 @@ create_db() {
 # cluster under the same name while the old pods still terminate makes CNPG count them, mark the new cluster
 # initialized, then find no PVCs -> "unrecoverable" (2026-11-02; `delete --wait` returns before GC is done).
 delete_dbs() {
+  # shellcheck disable=SC2034 # read by log() in kc.sh (this file is sourced)
   local TAG=database
   # Teardown only: skip Postgres' smart shutdown (CNPG default: wait up to 180 s for sessions to end before a fast
   # shutdown). It protects in-flight transactions in real operations; here the data is being thrown away.
@@ -68,6 +69,7 @@ delete_dbs() {
   die "old CNPG pods/PVCs/secrets still present"
 }
 
+# shellcheck disable=SC2034 # DB_HELM_ARGS read by deploy_color in kc.sh (this file is sourced)
 db_helm_args() { DB_HELM_ARGS=(--set "externalDatabase.host=$1-rw" --set "externalDatabase.existingSecret=$1-app"); }
 db_verify() { :; } # ponytail: Postgres has no wrong-schema failure mode here (one database per cluster)
 db_changesets() { psql_db "$1" "select count(*) from databasechangelog" keycloak; }

@@ -1,4 +1,4 @@
-# Shared jq prelude of scripts/gate.sh AND scripts/report.sh (one definition of every gate semantics):
+# Shared jq prelude of scripts/gate/gate.sh AND scripts/report/report.sh (one definition of every gate semantics):
 # $L = k6 lines with numeric ts/te (epoch s), event times, session birth times, the loss excuse, rule helpers.
 # Needs --slurpfile k/e/a, --arg mode, --argjson grace. scripts/gate/apps.jq continues the pipeline.
 
@@ -23,7 +23,7 @@ def secs: if . == null then "n/a" else (. * 100 | round) / 100 end;
 | ev("rollback_start") as $rbs | ev("rollback") as $rb | ev("rollback_replay_done") as $rrd
 | ([$e[] | select(.event == "switch") | .to] | .[0]) as $new
 # users a replay found duplicated on its target (created there after the flip, before the replay) and restored to the
-# original id (scripts/replay.sh): their sub changed for seconds; counted, and excused in the sub rules
+# original id (scripts/switch/replay.sh): their sub changed for seconds; counted, and excused in the sub rules
 | ([$e[] | select(.event == "replay") | .repaired // "" | split(" ")[] | select(. != "")] | unique) as $repaired
 | ([$L[] | select(.step == "login_token" and .status == 200) | {key: .login_id, value: .te}] | from_entries) as $born
 | def born: $born[.login_id // ""];
@@ -55,7 +55,7 @@ def refresh_ok($lo; $hi; $after; $what; $when):
 def probes_ig($from; $to; $what): [$L[] | select(.step == "logout_probe" and .ts >= $from + $grace and .ts < $to)] as $a
   | [$a[] | select(ig | not)] as $b | verdict($a != [] and $b == []; "\($a | n) probes after \($what), \($b | n) not invalid_grant") + {bad: $b};
 
-# Gated rules (gate.sh runs them per mode; scripts/report.sh reuses them for the failure-mode verdicts).
+# Gated rules (gate.sh runs them per mode; scripts/report/report.sh reuses them for the failure-mode verdicts).
 def r_issuer_stable: [$L[] | select(.iss != null)] as $a
   | [$a[] | select(.iss != "https://kc-\(.net).localtest.me/keycloak/realms/demo")] as $b
   | verdict($a != [] and $b == []; "\($a | n) issuers (\([$a[] | select($sw == null or .ts < $sw)] | n) before switch), \($b | n) not the one of their net") + {bad: $b};
@@ -78,7 +78,7 @@ def r_refresh_green_after_rollback: if $sw == null or $rb == null then skip("nee
   refresh_ok($sw; $rb; $rb; "in [switch, rollback)"; "rollback") end;
 def r_refresh_pre_copy: if $cp == null or $sw == null then skip("needs copy_point + switch") else
   refresh_ok(-1e18; $cp; $sw; "before copy_point"; "switch") end;
-# repok: the line's user was repaired by a replay (scripts/replay.sh deleted the duplicate the new color had made, so
+# repok: the line's user was repaired by a replay (scripts/switch/replay.sh deleted the duplicate the new color had made, so
 # that duplicate's sessions died after the switch: a silent re-login, the documented price of keeping the first sub)
 def repok: (.user // "") as $u | $u != "" and ($u | IN($repaired[])) and .ts >= $sw;
 def r_invalid_grant_in_window: if $cp == null or $sw == null then skip("needs copy_point + switch") else

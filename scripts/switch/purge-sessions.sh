@@ -5,7 +5,7 @@
 # and it closes the one hole the reverse replay cannot: a window session logged out on the new color, which never knew
 # it (LOGOUT_ERROR session_expired, no replay line), came back to life after the rollback (laptop build #29).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="replay"
 color=${1:?color} since=${2:?since-iso}

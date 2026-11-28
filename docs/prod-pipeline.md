@@ -42,7 +42,7 @@ lossy-overlap + replay + resurrection-window subtlety (`PLAN.md` "Known limits")
 
 ### Patch path
 
-Maps nearly 1:1 onto `scripts/switch-shared.sh`: deploy the idle color on the shared DB (`deploy_color`), apply
+Maps nearly 1:1 onto `scripts/switch/switch-shared.sh`: deploy the idle color on the shared DB (`deploy_color`), apply
 online config through the idle color, flip `kc-active` (`set_active` → `wait_routed`, `scripts/lib/kc.sh:142-174`),
 drain, scale the old color down. New in prod: the canary weighting and SLO watch in front of the same flip, and a
 registry-pushed, digest-pinned, signed image instead of `build_image` + `kind load`.
@@ -53,7 +53,7 @@ drop it from the prod path.
 ### Minor/major path (strict freeze)
 
 This is the "strict write-freeze variant" the repo designed but never built (`PLAN.md:30`). It replaces
-`scripts/switch-lossy.sh`'s lossy overlap and `scripts/replay.sh` entirely:
+`scripts/switch/switch-lossy.sh`'s lossy overlap and `scripts/switch/replay.sh` entirely:
 
 1. Deploy the idle color on its own DB copy, verify it (before the freeze; nothing is lost while this runs).
 2. **Freeze login/token + admin/account** — the existing freeze mechanism (`freeze()` in `scripts/lib/kc.sh:256-266`,
@@ -90,7 +90,7 @@ for drift outside a switch.
 | trivy + SBOM | image CVE scan + SBOM | build, before push | image promotion |
 
 **The compat check has a history that changes how it must run.** The demo dropped the `update-compatibility`
-pre-flight (`scripts/switch-shared.sh:13-17`): running it inside a live pod re-augmented that pod's build
+pre-flight (`scripts/switch/switch-shared.sh:13-17`): running it inside a live pod re-augmented that pod's build
 (wl:slice5-6 INCIDENT), so the guard degraded to a same-major.minor string comparison. As a prod phase it returns in
 its safe form: run on a **disposable pod** built from the target image, never against a live color. It proves the
 shared-DB path is actually shared-DB-safe, not just that the versions happen to share a major.minor. It is
@@ -163,16 +163,16 @@ Auto-repairing any of these could flip traffic under load.
 
 - `scripts/lib/kc.sh`: `deploy_color`, `set_active`, `wait_routed`, `freeze`/`unfreeze` (extended), `check_profile`,
   `event`, `save_logs`, `log`/`die`.
-- `scripts/check-cluster.sh`, `scripts/check-config.sh` — the isolation and dropped-field gates.
-- `scripts/switch-shared.sh` — the patch transition.
-- `scripts/gate.sh` + `scripts/gate/*.jq` — the rules become the SLO/probe assertions; `scripts/report.sh` +
+- `scripts/verify/check-cluster.sh`, `scripts/verify/check-config.sh` — the isolation and dropped-field gates.
+- `scripts/switch/switch-shared.sh` — the patch transition.
+- `scripts/gate/gate.sh` + `scripts/gate/*.jq` — the rules become the SLO/probe assertions; `scripts/report/report.sh` +
   `docs/failure-modes.md` become the audit artifact.
 - `config/{bootstrap,online,maintenance}` (config-cli stages) and `providers/` (the Keycloak SPI JAR) — the actual
   realm config and custom code are engine-agnostic and carry over.
 
 **Dropped for prod (kept in the demo tree):**
 
-- `scripts/switch-lossy.sh`, `scripts/replay.sh`, `scripts/purge-sessions.sh`, the lossy half of `scripts/rollback.sh`.
+- `scripts/switch/switch-lossy.sh`, `scripts/switch/replay.sh`, `scripts/switch/purge-sessions.sh`, the lossy half of `scripts/switch/rollback.sh`.
 - `ReplayEventListener` (`providers/.../ReplayEventListener.java`) — demo-only; the replay source is gone. Keep it as
   an audit-trail listener if desired, but nothing reads it in prod.
 - k6 (`load/`), the fake legacy IdP (`legacy-idp/`), and the load-driving test apps — **staging only**. Never run
@@ -205,8 +205,8 @@ Built in this repo, matching the design above:
 |---|---|
 | Maintenance page (503 + content negotiation) | `k8s/edge/kc-maint.yaml` (`kc-maint-page` ConfigMap + nginx `error_page`) |
 | Strict freeze (all paths 503) | `freeze_all`/`unfreeze_all` + `wait_backend` in `scripts/lib/kc.sh` |
-| Strict-freeze minor/major switch | `scripts/switch-freeze.sh` |
-| Compat check (throwaway pod) | `scripts/compat-check.sh`, called from `scripts/switch-shared.sh` |
+| Strict-freeze minor/major switch | `scripts/switch/switch-freeze.sh` |
+| Compat check (throwaway pod) | `scripts/verify/compat-check.sh`, called from `scripts/switch/switch-shared.sh` |
 | Drift detection + self-heal | `scripts/reconcile.sh` + `jenkins/reconcile.Jenkinsfile` + the `kc-reconcile` job (`jenkins/jobs.groovy`) |
 
 Not built (org infra, documented-only): registry push-by-digest/signing/SBOM, Gateway API canary, Prometheus SLO watch
@@ -214,5 +214,5 @@ Not built (org infra, documented-only): registry push-by-digest/signing/SBOM, Ga
 target the idle color (it audits the active color via the public URL today); it stays a nightly job for now.
 
 The demo harness (`scripts/demo.sh`, the `kc-bluegreen` job) keeps the lossy-overlap showcase for minor/major; the
-strict-freeze path is the prod mechanism, invoked directly (`scripts/switch-freeze.sh <version>` after reset/install),
+strict-freeze path is the prod mechanism, invoked directly (`scripts/switch/switch-freeze.sh <version>` after reset/install),
 with verification via canary/SLO/probe rather than the demo gate.

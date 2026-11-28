@@ -19,7 +19,7 @@
 # - A flip's moment is [switch, flipped + grace] (rollback: [rollback, flipped + grace]): `switch`/`rollback` is written
 #   before set_active patches the Service, `flipped` after it; without `flipped` the event alone. acrossflip() in
 #   prelude.jq. Only the "login across a flip" excuse uses it; every other rule keeps the switch event.
-# Rule bodies: scripts/gate/prelude.jq (r_* core rules) + scripts/gate/apps.jq (app rules); scripts/report.sh runs the
+# Rule bodies: scripts/gate/prelude.jq (r_* core rules) + scripts/gate/apps.jq (app rules); scripts/report/report.sh runs the
 # same defs for its failure-mode verdicts.
 # App rules (scripts/gate/apps.jq; SKIP without app lines / apps.jsonl, every mode):
 # - App session = one app login_id; born = t_end of its app callback hop; sid from its /me. Logout = its first logout
@@ -58,7 +58,7 @@
 #   latency_regression lists classes with cutover p95 > 2x pre p95. Reported, not gated.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR
-. "$(dirname "$0")/lib/kc.sh"
+. "$(dirname "$0")/../lib/kc.sh"
 TAG=verification
 
 mode=${1:-} k6=${2:-} ev=${3:-} apps=${4:-/dev/null}
@@ -74,12 +74,12 @@ MAX_GAP=${GATE_MAX_GAP_SECONDS:-5}
 
 # Shared jq prelude + app rules (scripts/gate/prelude.jq, scripts/gate/apps.jq; report.sh runs the same files).
 # Newline at the end: the rule body follows.
-PRE=$(cat "$(dirname "$0")/gate/prelude.jq" "$(dirname "$0")/gate/apps.jq")$'\n'
+PRE=$(cat "$(dirname "$0")/prelude.jq" "$(dirname "$0")/apps.jq")$'\n'
 
 fails=0
 # why <rule>: the rule's "why it matters" line from scripts/gate/why.tsv (every rule should have one)
 why() {
-  local w; w=$(awk -F'\t' -v r="$1" '$1 == r {print $2}' "$(dirname "$0")/gate/why.tsv")
+  local w; w=$(awk -F'\t' -v r="$1" '$1 == r {print $2}' "$(dirname "$0")/why.tsv")
   [[ -z $w ]] || printf '    why: %s\n' "$w" | fold -s -w 120 | sed '2,$s/^/         /'
 }
 # rule <name> <jq expr yielding {r, d, bad?}>

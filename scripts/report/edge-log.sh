@@ -7,7 +7,7 @@
 #   default  : one JSON line per request  {t,method,path,status,up,ust,rt,urt}
 #   --summary: totals, 5xx list, per-upstream first/last (the switch timeline)
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 SINCE=15m
 SUMMARY=0

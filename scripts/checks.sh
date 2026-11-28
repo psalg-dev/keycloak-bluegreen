@@ -19,10 +19,10 @@ esac
 
 exec docker run --rm -v "$host_path:/repo" -w /repo "$img" bash -c '
 set -euo pipefail
-shellcheck -x scripts/*.sh scripts/lib/kc.sh oracle/check-db.sh oracle/bootstrap.sh scripts/security/*.sh
-bash scripts/test-lib.sh
-bash scripts/test-demo.sh
-bash scripts/test-gate.sh
-bash scripts/test-report.sh
+shellcheck -x scripts/*.sh scripts/*/*.sh oracle/check-db.sh oracle/bootstrap.sh
+bash scripts/test/test-lib.sh
+bash scripts/test/test-demo.sh
+bash scripts/test/test-gate.sh
+bash scripts/test/test-report.sh
 echo "checks: all passed"
 '

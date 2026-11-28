@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Unit tests for PROFILE and DB_ENGINE selection (scripts/lib/kc.sh + the engine files
 # scripts/lib/db-postgres.sh and oracle/db.sh). Each test sources kc.sh in a clean subshell with the
-# chosen PROFILE/DB_ENGINE, mirroring scripts/test-lib.sh. No cluster, no kubectl/docker.
+# chosen PROFILE/DB_ENGINE, mirroring scripts/test/test-lib.sh. No cluster, no kubectl/docker.
 
 setup() {
   cd "$BATS_TEST_TMPDIR"

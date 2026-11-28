@@ -14,7 +14,7 @@
 # REPLAY_MAX_AGE seconds (default 1800; set it below the realm's SSO idle timeout).
 # Auto-links (second federated link of an existing user) are NOT replayed: the next login on <to> redoes them.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="replay"
 from=${1:?from} to=${2:?to} from_db=${3:?from-db} to_db=${4:?to-db} limit=${5:?limit-iso} reverse=0

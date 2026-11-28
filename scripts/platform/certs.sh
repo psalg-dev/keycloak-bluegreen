@@ -2,7 +2,7 @@
 # Demo CA + wildcard cert for *.localtest.me (public DNS resolves it to 127.0.0.1).
 # Creates TLS secret localtest-tls and CA secret demo-ca in every namespace given (default: keycloak).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 d=out/certs
 mkdir -p "$d"
 

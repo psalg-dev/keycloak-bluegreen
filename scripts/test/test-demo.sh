@@ -2,8 +2,8 @@
 # test-demo.sh: renders every phase header of every case under `set -euo pipefail`, without a cluster.
 # Build #9 died in a header (a false [[ ]] inside $(...) failed the assignment) only for non-rollback cases.
 set -euo pipefail
-cd "$(dirname "$0")/.."
-# shellcheck source=SCRIPTDIR/lib/kc.sh
+cd "$(dirname "$0")/../.."
+# shellcheck source=SCRIPTDIR/../lib/kc.sh
 . scripts/lib/kc.sh
 phases=(reset install warmup switch rollback cooldown gate)
 eval "$(sed -n '/^phase_tag() {/,/^}/p;/^explain() {/,/^}/p' scripts/demo.sh)"

@@ -6,7 +6,7 @@
 #     Green's writes since the switch are lost, except logouts + user creations, which are reverse-replayed onto
 #     blue (else a logout done on green comes back to life on blue). Admin/account are frozen meanwhile.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="deployment"
 cur=$(state activeColor) curdb=$(state activeDb) curv=$(state version)
@@ -32,14 +32,14 @@ else
   # can't reach them (purge-sessions.sh says why); they go before the old color takes traffic again, and before the
   # replay, whose diff would otherwise count them all as logouts (and trip its guard)
   cp=$(jq -r 'select(.event == "copy_point") | .t' out/events.jsonl | tail -1)
-  scripts/purge-sessions.sh "$old" "${cp:?no copy_point event, cannot purge the window sessions of the old color}"
-  scripts/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse
+  scripts/switch/purge-sessions.sh "$old" "${cp:?no copy_point event, cannot purge the window sessions of the old color}"
+  scripts/switch/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse
   event rollback from="$cur" to="$old"
   set_active "$old" "$olddb" "$oldv"
   event flipped to="$old"
-  scripts/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse # at once, see switch-lossy.sh
+  scripts/switch/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse # at once, see switch-lossy.sh
   sleep "${DRAIN_SECONDS:-15}"
-  scripts/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse
+  scripts/switch/replay.sh "$cur" "$old" "$curdb" "$olddb" "$limit" reverse
   event rollback_replay_done
   unfreeze
   event rollback_window_end

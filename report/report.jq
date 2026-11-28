@@ -1,4 +1,4 @@
-# report.jq: one case -> the aggregate report/template.html draws. Run by scripts/report.sh AFTER the gate's own jq
+# report.jq: one case -> the aggregate report/template.html draws. Run by scripts/report/report.sh AFTER the gate's own jq
 # (scripts/gate/prelude.jq + scripts/gate/apps.jq, concatenated into one program, same bindings):
 #   jq -n -f <prelude+apps+report.jq> --slurpfile k <k6.jsonl> --slurpfile e <events.jsonl> --slurpfile a <apps lines>
 #     --arg mode <mech> --argjson grace <s> --slurpfile meta <meta.json> --rawfile gate <gate.txt> --arg case/from/to/...

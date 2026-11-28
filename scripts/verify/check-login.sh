@@ -5,7 +5,7 @@
 #   user0042 via net2 -> SAME user id (auto-linked), iss kc-net2, now 2 federated links
 #   user4500 via net2 -> created on first login, tenant t0
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="verification"
 

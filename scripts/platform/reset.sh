@@ -2,7 +2,7 @@
 # reset.sh: back to an empty Keycloak namespace with a fresh first DB, so each demo case starts from scratch.
 # Keeps the platform (ingress, CNPG operator / Oracle instance, legacy IdP, certs, secrets).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="reset"
 check_profile # before the teardown: a wrong PROFILE must not delete anything first

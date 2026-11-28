@@ -6,7 +6,7 @@
 #   stop     stops k6 gracefully (SIGINT), collects, deletes the Job
 # Env: LOGIN_RATE (2, both profiles: ~10 000 k6 lines per case, a short run) REFRESH_VUS (10) LOGOUT_VUS (4) APP_VUS (3; 0 when ns apps does not exist) DURATION (60m: a cap only, cool-down stops k6; 10m ran out mid-switch in build #11)
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="load test"
 

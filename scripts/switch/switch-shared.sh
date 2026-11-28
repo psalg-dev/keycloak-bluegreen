@@ -3,7 +3,7 @@
 # Deploys the idle color next to the active one, flips kc-active, drains and scales the old color to 0.
 # Every step writes an event to out/events.jsonl for the gate.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="deployment"
 target=${1:?target_version} provider=${2:?provider_version}
@@ -18,11 +18,11 @@ idle=$([[ $active == blue ]] && echo green || echo blue)
 # 1-2. Idle color on the same DB, its own Infinispan cluster.
 build_image "$target" "$provider"
 deploy_color "$idle" "$target" "$db" "$provider"
-scripts/verify-color.sh "$idle" compat # isolation + the shared-DB compat pre-flight
+scripts/verify/verify-color.sh "$idle" compat # isolation + the shared-DB compat pre-flight
 event deployed color="$idle" version="$target" provider="$provider"
 
 # 4. Online config through the new color (a no-op when nothing changed; with stateless the old color sees it too).
-scripts/config.sh online "$idle"
+scripts/config/config.sh online "$idle"
 
 # 5. The switch.
 event switch from="$active" to="$idle"
@@ -46,7 +46,7 @@ kubectl -n "$NS" wait "pod/kc-$idle-keycloak-1" --for=condition=Ready --timeout=
 event recovered color="$idle" pod="kc-$idle-keycloak-1"
 
 # 7. Drain the old color, then scale it to 0 (helm upgrade would restore it; the next switch redeploys it anyway).
-#    KEEP_OLD=true keeps it running for the rollback hold (scripts/rollback.sh flips back and scales the new one down).
+#    KEEP_OLD=true keeps it running for the rollback hold (scripts/switch/rollback.sh flips back and scales the new one down).
 if [[ ${KEEP_OLD:-false} == true ]]; then
   log "switched $active -> $idle; kc-$active kept running for rollback"; exit 0
 fi

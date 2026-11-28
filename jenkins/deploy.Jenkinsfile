@@ -1,5 +1,5 @@
 // Production deployment pipeline (docs/prod-pipeline.md). Orchestration only: the transition engine is
-// scripts/switch-shared.sh (patch) and scripts/switch-freeze.sh (minor/major); every stage below is a shell call
+// scripts/switch/switch-shared.sh (patch) and scripts/switch/switch-freeze.sh (minor/major); every stage below is a shell call
 // into scripts/ or a Jenkins control step. Params MODE, TARGET_VERSION, PROVIDER_VERSION come from jenkins/jobs.groovy
 // as env vars (no parameters {} block here, it would override them).
 //
@@ -54,9 +54,9 @@ echo "WARN: image signing/SBOM/registry push not implemented (needs an org regis
       steps {
         script {
           if (env.MODE == 'patch') {
-            sh 'scripts/switch-shared.sh "$TARGET_VERSION" "${PROVIDER_VERSION:-1}"'
+            sh 'scripts/switch/switch-shared.sh "$TARGET_VERSION" "${PROVIDER_VERSION:-1}"'
           } else {
-            sh 'scripts/switch-freeze.sh "$TARGET_VERSION"'
+            sh 'scripts/switch/switch-freeze.sh "$TARGET_VERSION"'
           }
         }
       }
@@ -84,14 +84,14 @@ echo "WARN: SLO watch / auto flip-back not implemented (needs Prometheus burn-ra
   post {
     always {
       script {
-        // The prod deploy runs no k6 load (staging-only), so the k6 report (scripts/report.sh) does not apply. Archive
+        // The prod deploy runs no k6 load (staging-only), so the k6 report (scripts/report/report.sh) does not apply. Archive
         // the deploy's real evidence instead: switch events, Keycloak logs, and the edge's switch timeline + 5xx list.
         sh '''#!/usr/bin/env bash
 set -euo pipefail
 mkdir -p out/deploy
 [[ -f out/events.jsonl ]] && cp out/events.jsonl out/deploy/ || true
 cp out/kc-*.log out/deploy/ 2>/dev/null || true
-scripts/edge-log.sh --summary > out/deploy/edge.txt 2>/dev/null || true
+scripts/report/edge-log.sh --summary > out/deploy/edge.txt 2>/dev/null || true
 '''
         // STUB: notify (Slack/PagerDuty) on failure and on a completed flip.
         sh 'echo "STUB: notification not implemented (needs an org notifier)" >&2'

@@ -90,7 +90,7 @@ for _ in $(seq 300); do [[ -f out/.warm-done ]] && break; sleep 2; done
           sh '''#!/usr/bin/env bash
 . scripts/lib/kc.sh
 # only while k6 still runs (a failed gate comes after cool-down already stopped it)
-if kubectl -n load get job k6 >/dev/null 2>&1; then scripts/load.sh stop || true; fi
+if kubectl -n load get job k6 >/dev/null 2>&1; then scripts/load/load.sh stop || true; fi
 '''
         }
       }
@@ -108,11 +108,11 @@ for k in out/*/k6.jsonl out/*/*/k6.jsonl; do
   jq -n --arg build "$BUILD_NUMBER" --arg commit "${GIT_COMMIT:-}" --arg url "${BUILD_URL:-}" \\
     '{build: $build, commit: $commit, url: $url}' > "${k%/k6.jsonl}/meta.json"
 done
-scripts/report.sh
+scripts/report/report.sh
 # one report per engine: DB_ENGINE=oracle cases live in out/oracle/<case>/
-if compgen -G 'out/oracle/*/k6.jsonl' >/dev/null; then scripts/report.sh out/oracle; fi
+if compgen -G 'out/oracle/*/k6.jsonl' >/dev/null; then scripts/report/report.sh out/oracle; fi
 ''')
-          if (rc != 0) { unstable("scripts/report.sh failed (exit ${rc})") }
+          if (rc != 0) { unstable("scripts/report/report.sh failed (exit ${rc})") }
         }
       }
       archiveArtifacts artifacts: 'out/**', allowEmptyArchive: true

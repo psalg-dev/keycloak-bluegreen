@@ -93,7 +93,7 @@ pipelineJob('kc-reconcile') {
 pipelineJob('kc-deploy') {
   description('Production blue/green cut-over. patch (auto, shared DB) or minor/major (manual approval, strict freeze).')
   parameters {
-    choiceParam('MODE', ['patch', 'minor', 'major'], 'patch = shared-DB auto flip (scripts/switch-shared.sh); minor/major = strict write-freeze with manual approval (scripts/switch-freeze.sh).')
+    choiceParam('MODE', ['patch', 'minor', 'major'], 'patch = shared-DB auto flip (scripts/switch/switch-shared.sh); minor/major = strict write-freeze with manual approval (scripts/switch/switch-freeze.sh).')
     stringParam('TARGET_VERSION', '', 'Target Keycloak version (e.g. 26.9.0). The current active version is read from kc-state, not typed.')
     stringParam('PROVIDER_VERSION', '1', 'Provider build version. patch path only; minor/major hardcodes provider 1.')
   }

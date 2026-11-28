@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Idempotent platform bring-up: KinD + ingress-nginx + the DB engine (DB_ENGINE) + its first DB + blue Keycloak. Run via `docker compose up launcher`.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="platform"
 
@@ -10,7 +10,7 @@ INGRESS_NGINX=controller-v1.15.1 # final release; ingress-nginx is EOL since Mar
 
 # Fail with one sentence when this machine cannot run the demo (ports, Docker memory, shells, DNS), not halfway
 # through a cluster build.
-scripts/preflight.sh
+scripts/platform/preflight.sh
 
 kind get clusters 2>/dev/null | grep -qx "$CLUSTER" || kind create cluster --config "$KIND_CONFIG" # per PROFILE (lib/kc.sh)
 kube_connect
@@ -49,7 +49,7 @@ if ! grep -q localtest <<<"$corefile"; then
 fi
 
 for ns in "$NS" legacy apps; do kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply -f - >/dev/null; done
-scripts/certs.sh "$NS" legacy apps
+scripts/platform/certs.sh "$NS" legacy apps
 ensure_secret kc-bootstrap-admin password
 kubectl -n "$NS" create configmap kc-engine --from-literal=engine="$DB_ENGINE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 db_platform_up

@@ -4,7 +4,7 @@
 # and the config-cli service account gets a token (client_credentials; master admin-cli has no direct grants after the
 # online stage).
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="verification"
 

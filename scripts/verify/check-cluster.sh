@@ -2,7 +2,7 @@
 # check-cluster.sh <color>: KC_REPLICAS (3; PROFILE=laptop 2) Ready pods on as many distinct zones, one JGroups view
 # of that size with only this color's pods.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="verification"
 color=${1:?color}

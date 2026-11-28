@@ -73,34 +73,34 @@ run_phase() {
 run_body() {
   phase_tag "$1"
   case $1 in
-    reset) scripts/reset.sh ;;
+    reset) scripts/platform/reset.sh ;;
     install) first_install "$from" "$fp" "$(db_first)" ;;
-    warmup) scripts/load.sh start; wait_progress "${WARMUP_SECONDS:-60}" warm-up ;;
+    warmup) scripts/load/load.sh start; wait_progress "${WARMUP_SECONDS:-60}" warm-up ;;
     switch)
       progress_ticker switch & local ticker=$! # k6 keeps running through the cutover; show it
       case $mech in
-        shared) scripts/switch-shared.sh "$to" "$tp" ;;
-        lossy) scripts/switch-lossy.sh "$to" ;;
-        shared-rollback) KEEP_OLD=true scripts/switch-shared.sh "$to" "$tp" ;;
-        lossy-rollback) KEEP_OLD=true scripts/switch-lossy.sh "$to" ;;
+        shared) scripts/switch/switch-shared.sh "$to" "$tp" ;;
+        lossy) scripts/switch/switch-lossy.sh "$to" ;;
+        shared-rollback) KEEP_OLD=true scripts/switch/switch-shared.sh "$to" "$tp" ;;
+        lossy-rollback) KEEP_OLD=true scripts/switch/switch-lossy.sh "$to" ;;
       esac
       kill "$ticker" 2>/dev/null || true ;;
     rollback)
       [[ $mech == *-rollback ]] || { log "not a rollback case: nothing to do"; return; }
       wait_progress "${SOAK_SECONDS:-90}" soak # sessions and logouts happen on the new color, so the rollback has something to lose
       progress_ticker rollback & local ticker=$!
-      REASON=drill scripts/rollback.sh
+      REASON=drill scripts/switch/rollback.sh
       kill "$ticker" 2>/dev/null || true ;;
     cooldown)
       wait_progress "${COOLDOWN_SECONDS:-90}" cool-down # lossy: probes must run well after replay_done
-      scripts/load.sh stop
+      scripts/load/load.sh stop
       mkdir -p "$OUT/$what"
       save_logs "$(state activeColor)"
       mv out/events.jsonl out/k6.jsonl "$OUT/$what/"
       mv out/kc-*.log out/apps.jsonl "$OUT/$what/" 2>/dev/null || true ;; # apps.jsonl: none without ns apps
     gate)
       apps=(); [[ ! -s $OUT/$what/apps.jsonl ]] || apps=("$OUT/$what/apps.jsonl")
-      scripts/gate.sh "$mech" "$OUT/$what/k6.jsonl" "$OUT/$what/events.jsonl" "${apps[@]}" | tee "$OUT/$what/gate.txt" ;;
+      scripts/gate/gate.sh "$mech" "$OUT/$what/k6.jsonl" "$OUT/$what/events.jsonl" "${apps[@]}" | tee "$OUT/$what/gate.txt" ;;
     *) die "unknown phase '$1' (${phases[*]})" ;;
   esac
 }

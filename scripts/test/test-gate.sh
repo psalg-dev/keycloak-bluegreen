@@ -4,7 +4,7 @@
 # delta); its apps file (gate's 4th arg, passed only when non-empty) = their <f>.apps.jsonl. Also: every gate rule has
 # a why.tsv line.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="test"
 export GATE_MAX_GAP_SECONDS=${GATE_MAX_GAP_SECONDS:-60} # fixtures are sparse (gaps up to ~23 s); live k6 is ~60/s
@@ -13,9 +13,9 @@ F=load/fixtures
 tmp=$(mktemp) tmpa=$(mktemp); trap 'rm -f "$tmp" "$tmpa"' EXIT
 
 # every `rule <name>` in gate.sh needs a "why it matters" line in scripts/gate/why.tsv
-missing=$(comm -23 <(sed -n 's/^rule \([a-z0-9_]*\) .*/\1/p' scripts/gate.sh | sort -u) <(grep -v '^#' scripts/gate/why.tsv | cut -f1 | sort -u))
+missing=$(comm -23 <(sed -n 's/^rule \([a-z0-9_]*\) .*/\1/p' scripts/gate/gate.sh | sort -u) <(grep -v '^#' scripts/gate/why.tsv | cut -f1 | sort -u))
 [[ -z $missing ]] || die "rules without a why.tsv line: $(xargs <<<"$missing")"
-log "ok   why.tsv has a line for each of the $(grep -c '^rule [a-z0-9_]* ' scripts/gate.sh) rules in gate.sh"
+log "ok   why.tsv has a line for each of the $(grep -c '^rule [a-z0-9_]* ' scripts/gate/gate.sh) rules in gate.sh"
 # name | mode | k6 fragments | events | exit | expected rule=STATE (all FAILs must be listed)
 cases='
 pass-shared        |shared|shared-base shared-inflight-ok                  |shared|0|inflight_login=PASS refresh_across_switch=PASS app_login_ok=SKIP introspection_ok=SKIP jwt_ok=SKIP app_refresh_ok=SKIP backchannel_delivered=SKIP frontchannel_ok=SKIP logout_effective=SKIP latency_app_call_jwt=SKIP
@@ -81,7 +81,7 @@ app-lossy-rb-miss  |lossy-rollback|lossy-rb-base app-lossy-rb               |los
 
 bad=0
 # sessions_lost counts every session born in the window (2 in lossy-base), not just the 1 k6 saw die
-out=$(scripts/gate.sh lossy "$F/lossy-base.k6.jsonl" "$F/lossy.events.jsonl" 2>&1) || true
+out=$(scripts/gate/gate.sh lossy "$F/lossy-base.k6.jsonl" "$F/lossy.events.jsonl" 2>&1) || true
 if grep -Eq '^sessions_lost +INFO +2 born' <<<"$out" && grep -Eq '^sessions_lost_observed +INFO +1$' <<<"$out"; then
   log "ok   sessions_lost (2 born in the window, 1 observed)"
 else bad=$((bad + 1)); log "FAIL sessions_lost: want '2 born' and observed 1"; grep '^sessions_lost' <<<"$out" >&2 || true; fi
@@ -95,7 +95,7 @@ while IFS='|' read -r name mode frags events want expect; do
     [[ ! -f $F/$f.apps.jsonl ]] || cat "$F/$f.apps.jsonl" >> "$tmpa"
   done
   apps=(); [[ ! -s $tmpa ]] || apps=("$tmpa") # old cases keep the 3-argument call
-  if out=$(scripts/gate.sh "$mode" "$tmp" "$F/$events.events.jsonl" "${apps[@]}" 2>&1); then rc=0; else rc=$?; fi
+  if out=$(scripts/gate/gate.sh "$mode" "$tmp" "$F/$events.events.jsonl" "${apps[@]}" 2>&1); then rc=0; else rc=$?; fi
   why=()
   [[ $rc == "$want" ]] || why+=("exit $rc, want $want")
   for e in $expect; do
@@ -112,7 +112,7 @@ while IFS='|' read -r name mode frags events want expect; do
 done <<<"$cases"
 # load_through_cutover at the live threshold: the shared fixture's ~10 s silence must FAIL it (build #11: k6 had ended)
 cat "$F/shared-base.k6.jsonl" "$F/shared-inflight-ok.k6.jsonl" > "$tmp"
-out=$(GATE_MAX_GAP_SECONDS=5 scripts/gate.sh shared "$tmp" "$F/shared.events.jsonl" 2>&1) || true
+out=$(GATE_MAX_GAP_SECONDS=5 scripts/gate/gate.sh shared "$tmp" "$F/shared.events.jsonl" 2>&1) || true
 if grep -Eq '^load_through_cutover +FAIL ' <<<"$out"; then log "ok   load-gap (load_through_cutover FAIL at 5 s)"
 else bad=$((bad + 1)); log "FAIL load-gap: want load_through_cutover FAIL at GATE_MAX_GAP_SECONDS=5"; fi
 ((bad == 0)) || die "$bad gate test(s) failed"

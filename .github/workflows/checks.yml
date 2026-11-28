@@ -22,16 +22,16 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y -qq jq shellcheck
 
       - name: shellcheck every script
-        run: shellcheck -x scripts/*.sh scripts/lib/kc.sh oracle/check-db.sh oracle/bootstrap.sh scripts/security/*.sh
+        run: shellcheck -x scripts/*.sh scripts/*/*.sh oracle/check-db.sh oracle/bootstrap.sh
 
       - name: lib helpers (profiles, events, image tags, exec bits)
-        run: bash scripts/test-lib.sh
+        run: bash scripts/test/test-lib.sh
 
       - name: demo phase headers
-        run: bash scripts/test-demo.sh
+        run: bash scripts/test/test-demo.sh
 
       - name: gate fixtures
-        run: bash scripts/test-gate.sh
+        run: bash scripts/test/test-gate.sh
 
       - name: report over gate fixtures
-        run: bash scripts/test-report.sh
+        run: bash scripts/test/test-report.sh

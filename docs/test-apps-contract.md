@@ -27,7 +27,7 @@ Both apps are Spring Boot 4.1.2, built as **GraalVM native images**, with a JVM 
 
 Redirect URIs: `https://app.localtest.me/login/oauth2/code/{registrationId}`; post-logout: `https://app.localtest.me/`.
 Client secrets: Secret `test-apps` in ns `apps` AND ns `keycloak` (keys `testclient-bc`, `testclient-fc`, `testresource`),
-generated once by `scripts/up.sh`, injected into config-cli via `$(env:...)`.
+generated once by `scripts/platform/up.sh`, injected into config-cli via `$(env:...)`.
 The `testclient-*` clients get the `tenant` optional scope and the `login_ctx` mapper, like `k6-app`.
 
 ## Test client (`testclient`) Spring registrations

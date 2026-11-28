@@ -5,7 +5,7 @@
 #   online      backward-compatible changes, applied under traffic; never deletes anything
 #   maintenance breaking changes; run while traffic to the affected paths is blocked
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="config"
 stage=${1:?stage} color=${2:?color}
@@ -62,4 +62,4 @@ if ! kubectl -n "$NS" wait "job/$job" --for=condition=complete --timeout=600s >/
   die "config-cli $stage on kc-$color failed"
 fi
 log "config $stage applied to kc-$color ($cli)"
-scripts/check-config.sh "$stage" "$color" # every field must have landed: config-cli drops unknown fields silently
+scripts/verify/check-config.sh "$stage" "$color" # every field must have landed: config-cli drops unknown fields silently

@@ -7,7 +7,7 @@ and the known limits are in README.md, PLAN.md and docs/failure-modes.md; this f
 ## 1. Check the machine
 
 ```bash
-bash scripts/preflight.sh
+bash scripts/platform/preflight.sh
 ```
 
 Done when it prints `preflight passed`. On failure it names the problem and stops: a busy port 443 (kind) or 8081
@@ -27,11 +27,11 @@ docker compose up -d jenkins
 `up.sh` runs preflight, then creates the cluster (1 control plane + 3 workers), ingress-nginx, the database platform,
 the legacy IdP, the two test apps and a first blue Keycloak. Engine: Postgres/CNPG by default (`pg-1`);
 `DB_ENGINE=oracle` on every launcher command (Jenkins: build parameter) for one Oracle instance (6 GiB, schema `kc1`),
-see `oracle/README.md`. One cluster = one engine, recorded on the cluster; to change it, `scripts/down.sh` first. On a
+see `oracle/README.md`. One cluster = one engine, recorded on the cluster; to change it, `scripts/platform/down.sh` first. On a
 16 GB machine use `PROFILE=laptop` on every command; with Oracle add `ORACLE_IMAGE=gvenzl/oracle-free:23.26.3-slim
 ORACLE_MEMORY=4Gi` on the bring-up (preflight refuses 19.3 there).
 
-Done when `docker compose run --rm launcher bash scripts/check-cluster.sh blue` passes and http://localhost:8081
+Done when `docker compose run --rm launcher bash scripts/verify/check-cluster.sh blue` passes and http://localhost:8081
 answers (user `admin`, password in `out/jenkins-admin-password`).
 
 ## 3. Run a case
@@ -53,7 +53,7 @@ Run one case at a time: the cluster is a single shared resource, and a second ru
 
 ## 4. Read the result
 
-- `out/report.html` (`bash scripts/report.sh`): one tab per case, the data baseline, users impacted, network latency
+- `out/report.html` (`bash scripts/report/report.sh`): one tab per case, the data baseline, users impacted, network latency
   and errors over the run, and the failure-mode table.
 - `out/<case>/gate.txt`: the rule-by-rule verdict; `k6.jsonl`, `apps.jsonl`, `events.jsonl` are the raw measurements.
 
@@ -62,8 +62,8 @@ A Jenkins build archives the same directory and rebuilds the report in its post 
 ## 5. Offline checks (no cluster)
 
 ```bash
-bash scripts/test-lib.sh && bash scripts/test-demo.sh && bash scripts/test-gate.sh && bash scripts/test-report.sh
-shellcheck -x scripts/*.sh scripts/lib/kc.sh scripts/security/*.sh
+bash scripts/test/test-lib.sh && bash scripts/test/test-demo.sh && bash scripts/test/test-gate.sh && bash scripts/test/test-report.sh
+shellcheck -x scripts/*.sh scripts/*/*.sh
 ```
 
 Done when every script prints `ok`/`passed` and shellcheck is silent. `test-gate.sh` takes ~4 min; the CI workflow

@@ -1,7 +1,7 @@
 # Failure modes: what a cutover can break, and how it is measured
 
-The specification behind the results report (`scripts/report.sh` -> `out/report.html`) and the gate
-(`scripts/gate.sh`). The ids are the contract's (`docs/test-apps-contract.md`, "Failure modes the report must
+The specification behind the results report (`scripts/report/report.sh` -> `out/report.html`) and the gate
+(`scripts/gate/gate.sh`). The ids are the contract's (`docs/test-apps-contract.md`, "Failure modes the report must
 quantify") and are stable: gate, report and this document use the same names. It exists so that a discussion of
 "is this cutover good enough" can argue about defined numbers instead of impressions.
 
@@ -86,11 +86,11 @@ mechanism, **unexpected** = occurrences outside that bound, which gate rule **en
 | over bound (not gated) | unexpected > 0 among occurrences no gate rule judges (report-only part of the mode) |
 | not measured (no data) | no source lines, or 0 attempts. Never shown as 0 |
 
-**Report and gate cannot disagree.** `scripts/report.sh` runs the gate's own jq (`scripts/gate/prelude.jq`,
+**Report and gate cannot disagree.** `scripts/report/report.sh` runs the gate's own jq (`scripts/gate/prelude.jq`,
 `scripts/gate/apps.jq`) in front of `report/report.jq`: for every gate-enforced mode the report recomputes the gate
 rules it names ("enforced by") with the same definitions and excuses (`lossok`, flips, grace, the apps.jsonl range),
 and the gated part of "unexpected" is the number of those rules' offending items of this mode's class. A rule that
-FAILs with nothing to judge (no data) puts its primary mode over bound. `scripts/test-report.sh` checks on fixtures
+FAILs with nothing to judge (no data) puts its primary mode over bound. `scripts/test/test-report.sh` checks on fixtures
 that every rule a mode names has the same state as the gate.txt row, and that over bound <=> a named rule FAILed.
 "Report only" means no gate rule judges those occurrences; its bound is stated in "expected" and computed as stated.
 
@@ -304,14 +304,14 @@ that every rule a mode names has the same state as the gate.txt row, and that ov
 
 ## The report (`out/report.html`)
 
-`scripts/report.sh [out-dir]` (default `out`) reads every `<out-dir>/<case>/` it finds, in `cases.env` order, and
+`scripts/report/report.sh [out-dir]` (default `out`) reads every `<out-dir>/<case>/` it finds, in `cases.env` order, and
 writes `<out-dir>/report.html`: one self-contained page (~250-310 KB), an Overview tab and one tab per case.
 Chart.js 4.6.1 is inlined from `report/vendor/` (checksum in `chart.umd.min.js.sha256`, verified on every run; the
 MIT header stays in the file, the full license is `chart.js.LICENSE.md`); the data is one embedded JSON blob. No
 fetches at view time. Needs bash, jq 1.7+ and coreutils (launcher and Jenkins images).
 Aggregation: `report/report.jq` (run behind the gate's `scripts/gate/prelude.jq` + `apps.jq`, one program), one jq run per case (2 s rate buckets, 10 s latency buckets with p50/p95/p99,
 per-window CDF bins, the failure-mode table); drawing: `report/template.html`.
-Test: `bash scripts/test-report.sh` (input built from `load/fixtures`) or `bash scripts/test-report.sh out/samples`.
+Test: `bash scripts/test/test-report.sh` (input built from `load/fixtures`) or `bash scripts/test/test-report.sh out/samples`.
 
 | file in `<case>/` | written by | needed |
 |---|---|---|

@@ -5,7 +5,7 @@
 # and the account console all 503 during the window (maintenance page: k8s/edge/kc-maint.yaml). Every step writes an
 # event to out/events.jsonl for the report.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="deployment"
 target=${1:?target_version}
@@ -35,9 +35,9 @@ deploy_color "$idle" "$target" "$new" 1
 after=$(db_changesets "$new")
 event migration db="$new" from="$from" to="$target" changesets_before="$before" changesets_after="$after"
 event deployed color="$idle" version="$target"
-scripts/verify-color.sh "$idle" # isolation; config.sh runs check-config below
-scripts/config.sh online "$idle"
-[[ ${RUN_MAINTENANCE:-false} =~ ^(true|1)$ ]] && scripts/config.sh maintenance "$idle"
+scripts/verify/verify-color.sh "$idle" # isolation; config.sh runs check-config below
+scripts/config/config.sh online "$idle"
+[[ ${RUN_MAINTENANCE:-false} =~ ^(true|1)$ ]] && scripts/config/config.sh maintenance "$idle"
 
 # 4. Flip (login/token move to green; admin/account stay frozen on kc-gate), then reopen everything.
 event switch from="$active" to="$idle"

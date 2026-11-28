@@ -41,7 +41,7 @@ esac
 # security jobs are profile-agnostic. Same for the engine: up.sh records it in ConfigMap kc-engine (none yet = fine).
 check_profile() {
   local e; e=$(kubectl -n "$NS" get configmap kc-engine -o 'jsonpath={.data.engine}' 2>/dev/null || true)
-  [[ -z $e || $e == "$DB_ENGINE" ]] || die "cluster $CLUSTER was brought up with DB_ENGINE=$e, this run has DB_ENGINE=$DB_ENGINE (use DB_ENGINE=$e, or scripts/down.sh and bring it up again)"
+  [[ -z $e || $e == "$DB_ENGINE" ]] || die "cluster $CLUSTER was brought up with DB_ENGINE=$e, this run has DB_ENGINE=$DB_ENGINE (use DB_ENGINE=$e, or scripts/platform/down.sh and bring it up again)"
   local p; p=$(kubectl get node "$CLUSTER-control-plane" -o json | jq -r '.metadata.labels["kc-bluegreen/profile"] // "default"') \
     || die "cannot read node $CLUSTER-control-plane"
   [[ $p == "$PROFILE" ]] || die "cluster $CLUSTER was created with PROFILE=$p, this run has PROFILE=$PROFILE (use PROFILE=$p or recreate the cluster)"
@@ -245,8 +245,8 @@ first_install() {
   build_image "$1" "$2"
   deploy_color blue "$1" "$3" "$2"
   set_active blue "$3" "$1"
-  local stage; for stage in bootstrap online maintenance; do scripts/config.sh "$stage" blue; done
-  scripts/seed-users.sh 4000
+  local stage; for stage in bootstrap online maintenance; do scripts/config/config.sh "$stage" blue; done
+  scripts/config/seed-users.sh 4000
 }
 
 # kc_selector <color>: the selector of that color's Keycloak pods (JSON). gate_select <json>: Service kc-gate's

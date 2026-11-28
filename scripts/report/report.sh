@@ -6,8 +6,8 @@
 # (testclient/testresource lines, docs/test-apps-contract.md), meta.json ({build, commit, url}), SYNTHETIC (its text
 # is shown as a warning: the data is generated, not measured). Needs bash, jq, coreutils (launcher/Jenkins image).
 set -euo pipefail
-cd "$(dirname "$0")/.."
-# shellcheck source-path=SCRIPTDIR/..
+cd "$(dirname "$0")/../.."
+# shellcheck source-path=SCRIPTDIR/../..
 . scripts/lib/kc.sh
 TAG=report
 out=${1:-out}

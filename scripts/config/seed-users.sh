@@ -2,7 +2,7 @@
 # seed-users.sh [count]: test data, not config. Pre-links user0001..userN (default 4000) to legacy-net1, the way users
 # that logged in before already exist in Keycloak. No credentials: users live in the legacy IdP.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 . scripts/lib/kc.sh
 TAG="data"
 count=${1:-4000} chunk=500

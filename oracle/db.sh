@@ -170,7 +170,7 @@ create_db() {
   local TAG=database name=$1 schema count pass
   schema=$(db_schema "$name")
   check_profile
-  [[ -n $(oracle_pod) ]] || die "oracle pod not running (run scripts/up.sh first)"
+  [[ -n $(oracle_pod) ]] || die "oracle pod not running (run scripts/platform/up.sh first)"
   if kubectl -n "$NS" get secret "$name-app" >/dev/null 2>&1; then
     log "db $name ($schema) already exists"
     return

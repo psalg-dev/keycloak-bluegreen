@@ -276,7 +276,7 @@ http.createServer((req, res) => {
       res.end(fs.readFileSync(f));
     } else {
       res.writeHead(404, { 'content-type': 'text/plain' });
-      res.end(`no pre-generated report at ${f}: run "bash scripts/report.sh" first`);
+      res.end(`no pre-generated report at ${f}: run "bash scripts/report/report.sh" first`);
     }
     return;
   }
